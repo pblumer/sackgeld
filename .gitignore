@@ -28,3 +28,4 @@ tests/e2e/.cache/
 *.swp
 .DS_Store
 .claude/settings.local.json
+.setup-link
