@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="section-head"><h1>{{.T "notifications.title"}}</h1>
+{{if .Unread}}<form method="post" action="/notifications/read">{{template "csrf" .}}<button class="btn btn-small">{{template "icon" "check"}} {{.T "notifications.mark_all"}}</button></form>{{end}}</div>
+{{if .Data.Items}}
+<ul class="menu" role="list">{{range .Data.Items}}
+  <li>{{if .N.Link}}<form method="post" action="/notifications/read">{{template "csrf" $}}<input type="hidden" name="id" value="{{uuid .N.ID}}"><input type="hidden" name="next" value="{{.N.Link}}">
+    <button class="menu-item {{if not .N.Read}}unread{{end}}">{{template "icon" "bell"}}<span>{{.Text}}<br><span class="small muted">{{$.DT .N.CreatedAt}}</span></span>{{if not .N.Read}}<span class="dot" aria-label="{{$.T "notifications.unread"}}"></span>{{end}}{{template "icon" "chevron"}}</button></form>
+  {{else}}<div class="menu-item static {{if not .N.Read}}unread{{end}}">{{template "icon" "bell"}}<span>{{.Text}}<br><span class="small muted">{{$.DT .N.CreatedAt}}</span></span></div>{{end}}</li>
+{{end}}</ul>
+{{else}}<div class="empty-state">{{template "icon" "bell"}}<p>{{.T "notifications.empty"}}</p></div>{{end}}
+<p class="small muted"><a href="/profile#push">{{.T "notifications.push_settings"}}</a></p>
+{{end}}

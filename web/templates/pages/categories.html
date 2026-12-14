@@ -1,0 +1,15 @@
+{{define "content"}}
+<div class="pagehead"><a class="back" href="/settings" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "categories.title"}}</h1></div>
+<ul class="menu" role="list">{{range .Data.Cats}}
+  <li class="menu-item static {{if .Archived}}muted{{end}}">{{template "icon" .Icon}}<span>{{$.Cat .}}{{if .Archived}} · {{$.T "categories.archived"}}{{end}}</span>
+    <form method="post" action="/settings/categories/{{uuid .ID}}/{{if .Archived}}restore{{else}}archive{{end}}">{{template "csrf" $}}<button class="btn btn-small">{{if .Archived}}{{$.T "categories.restore"}}{{else}}{{$.T "categories.archive"}}{{end}}</button></form></li>
+{{end}}</ul>
+<p class="small muted">{{.T "categories.archive_hint"}}</p>
+<section class="card"><h2 class="h3">{{.T "categories.new"}}</h2>
+  <form method="post" class="form">{{template "csrf" .}}
+    {{template "text" (dict "P" . "Name" "name" "Label" "categories.name" "Required" true "Max" 40)}}
+    <fieldset class="field"><legend>{{.T "goals.icon"}}</legend><div class="icon-grid">
+      {{range .Data.Icons}}<label class="icon-option"><input type="radio" name="icon" value="{{.}}" {{if eq ($.V "icon") .}}checked{{end}}>{{template "icon" .}}<span class="visually-hidden">{{$.T (print "icon." .)}}</span></label>{{end}}</div></fieldset>
+    <button class="btn btn-primary">{{.T "common.add"}}</button></form>
+</section>
+{{end}}

@@ -1,0 +1,13 @@
+{{define "content"}}
+<section class="card narrow">
+  <h1>{{.T "login.title"}}</h1>
+  <p>{{.T "login.intro"}}</p>
+  <div class="alert alert-error" role="alert" data-webauthn-error hidden></div>
+  <button type="button" class="btn btn-primary btn-block" data-webauthn-login>{{template "icon" "key"}} {{.T "login.button"}}</button>
+  <noscript><p class="alert">{{.T "common.js_required"}}</p></noscript>
+  <p class="hint" data-webauthn-unsupported hidden>{{.T "login.unsupported"}}</p>
+  <hr>
+  <p class="small">{{.T "login.child_hint"}}</p>
+  <p class="small"><a href="/recover">{{.T "login.recover"}}</a></p>
+</section>
+{{end}}

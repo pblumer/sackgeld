@@ -1,0 +1,12 @@
+{
+  "name": "sackgeld-e2e",
+  "private": true,
+  "description": "End-to-end tests for Sackgeld (Playwright). Test tooling only; not shipped.",
+  "license": "MIT",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

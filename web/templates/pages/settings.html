@@ -1,0 +1,72 @@
+{{define "content"}}{{$f := .Data.Family}}
+<h1>{{.T "settings.title"}}</h1>
+<section class="card">
+  <h2 class="h3">{{template "icon" "home"}} {{.T "settings.family"}}</h2>
+  <form method="post" action="/settings/family" class="form">{{template "csrf" .}}
+    {{template "text" (dict "P" . "Name" "family_name" "Label" "setup.family_name" "Required" true "Max" 80)}}
+    <button class="btn">{{.T "common.save"}}</button></form>
+  <p class="small muted">{{.T "settings.currency_tz" "currency" $f.Currency "tz" $f.Timezone}}</p>
+</section>
+
+<section class="card">
+  <h2 class="h3">{{template "icon" "users"}} {{.T "settings.members"}}</h2>
+  <ul class="menu" role="list">{{range .Data.Members}}
+    <li class="member">
+      <div class="menu-item static">{{template "avatar" .Avatar}}<span>{{.DisplayName}}{{if eq (uuid .ID) (uuid $.P.UserID)}} ({{$.T "settings.you"}}){{end}}<br><span class="small muted">{{$.T (print "role." .Role)}}{{if not .Active}} · {{$.T "member.inactive"}}{{end}}</span></span>
+      {{if eq (str .Role) "child"}}<a class="btn btn-small" href="/c/{{uuid .ID}}/profile">{{$.T "common.manage"}}</a>{{end}}</div>
+      {{if ne (uuid .ID) (uuid $.P.UserID)}}
+      <form method="post" action="/settings/members/{{uuid .ID}}/{{if .Active}}deactivate{{else}}activate{{end}}" class="inline-form">{{template "csrf" $}}
+        <button class="btn btn-small {{if .Active}}btn-danger{{end}}" {{if .Active}}data-confirm="{{$.T "settings.deactivate_confirm" "name" .DisplayName}}"{{end}}>{{if .Active}}{{$.T "settings.deactivate"}}{{else}}{{$.T "settings.activate"}}{{end}}</button></form>
+      {{end}}
+    </li>
+  {{end}}</ul>
+</section>
+
+<section class="card" id="add-child">
+  <h2 class="h3">{{template "icon" "plus"}} {{.T "settings.add_child"}}</h2>
+  <form method="post" action="/settings/children" class="form">{{template "csrf" .}}
+    <div class="field"><label for="f-cname">{{.T "settings.child_name"}}</label><input id="f-cname" name="name" maxlength="40" required autocomplete="off" {{if .Err "child_name"}}aria-invalid="true"{{end}}>
+      <p class="hint">{{.T "settings.child_name_hint"}}</p>{{with .Err "child_name"}}<p class="field-error">{{.}}</p>{{end}}</div>
+    <fieldset class="field"><legend>{{.T "profile.avatar"}}</legend><div class="icon-grid">
+      {{range $i, $a := .Data.Avatars}}<label class="icon-option"><input type="radio" name="avatar" value="{{$a}}" {{if eq $i 0}}checked{{end}}>{{template "avatar" $a}}<span class="visually-hidden">{{$.T (print "icon." $a)}}</span></label>{{end}}
+    </div></fieldset>
+    <label class="check"><input type="checkbox" name="grant_all" value="1" checked> {{.T "settings.grant_all"}}</label>
+    <button class="btn btn-primary">{{.T "settings.add_child_button"}}</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2 class="h3">{{template "icon" "key"}} {{.T "settings.parent_access"}}</h2>
+  <p class="small">{{.T "settings.parent_access_hint"}}</p>
+  <table class="access-table"><thead><tr><th scope="col">{{.T "role.child"}}</th>{{range .Data.Members}}{{if and (eq (str .Role) "parent") .Active}}<th scope="col">{{.DisplayName}}</th>{{end}}{{end}}</tr></thead>
+  <tbody>{{range $c := .Data.Members}}{{if eq (str $c.Role) "child"}}<tr><th scope="row">{{$c.DisplayName}}</th>
+    {{range $p := $.Data.Members}}{{if and (eq (str $p.Role) "parent") $p.Active}}{{$has := false}}{{range $c.Access}}{{if eq (uuid .) (uuid $p.ID)}}{{$has = true}}{{end}}{{end}}
+    <td><form method="post" action="/settings/access">{{template "csrf" $}}<input type="hidden" name="child" value="{{uuid $c.ID}}"><input type="hidden" name="parent" value="{{uuid $p.ID}}"><input type="hidden" name="grant" value="{{if $has}}0{{else}}1{{end}}">
+      <button class="btn btn-small {{if $has}}on{{end}}" aria-pressed="{{if $has}}true{{else}}false{{end}}" aria-label="{{$.T "settings.access_toggle" "parent" $p.DisplayName "child" $c.DisplayName}}">{{if $has}}{{template "icon" "check"}} {{$.T "common.yes"}}{{else}}{{$.T "common.no"}}{{end}}</button></form></td>
+    {{end}}{{end}}</tr>{{end}}{{end}}</tbody></table>
+</section>
+
+<section class="card">
+  <h2 class="h3">{{template "icon" "send"}} {{.T "settings.invite_parent"}}</h2>
+  <p class="small">{{.T "settings.invite_hint"}}</p>
+  <form method="post" action="/settings/invite" class="form">{{template "csrf" .}}
+    <fieldset class="field"><legend>{{.T "settings.invite_children"}}</legend>
+      {{range .Data.Members}}{{if eq (str .Role) "child"}}<label class="check"><input type="checkbox" name="children" value="{{uuid .ID}}" checked> {{.DisplayName}}</label>{{end}}{{end}}</fieldset>
+    <button class="btn">{{template "icon" "qr"}} {{.T "settings.create_invite"}}</button></form>
+  {{if .Data.Invitations}}<h3 class="h4">{{.T "settings.open_invitations"}}</h3>
+  <ul class="menu" role="list">{{range .Data.Invitations}}<li class="menu-item static"><span>{{$.T (print "invitation." .Kind)}}{{if .UserName}} · {{.UserName}}{{end}}<br><span class="small muted">{{$.T "join.expires" "time" ($.DT .ExpiresAt)}}</span></span>
+    <form method="post" action="/settings/invitations/{{uuid .ID}}/revoke">{{template "csrf" $}}<button class="btn btn-small">{{$.T "settings.revoke"}}</button></form></li>{{end}}</ul>{{end}}
+</section>
+
+<section class="card">
+  <ul class="menu" role="list">
+    <li><a class="menu-item" href="/settings/categories">{{template "icon" "tag"}}<span>{{.T "categories.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/profile">{{template "icon" "user"}}<span>{{.T "profile.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/security">{{template "icon" "shield"}}<span>{{.T "security.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/export">{{template "icon" "download"}}<span>{{.T "export.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/settings/audit">{{template "icon" "clock"}}<span>{{.T "audit.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/install">{{template "icon" "phone"}}<span>{{.T "install.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item danger" href="/settings/delete">{{template "icon" "trash"}}<span>{{.T "delete.title"}}</span>{{template "icon" "chevron"}}</a></li>
+  </ul>
+</section>
+{{end}}

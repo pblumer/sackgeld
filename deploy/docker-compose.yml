@@ -1,0 +1,86 @@
+# Sackgeld – self-hosted deployment.
+#
+#   cp .env.example .env   # then edit the values
+#   docker compose up -d                       # app + database (behind your own HTTPS proxy)
+#   docker compose --profile caddy up -d       # app + database + Caddy with automatic HTTPS
+#
+# Passkeys require HTTPS (except on localhost).
+name: sackgeld
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sackgeld
+      POSTGRES_USER: sackgeld
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sackgeld -d sackgeld"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  app:
+    # Built locally from the repository (no published image yet).
+    image: ${SACKGELD_IMAGE:-sackgeld:0.1.0-beta.1}
+    build:
+      context: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SACKGELD_ENV: ${SACKGELD_ENV:-production}
+      SACKGELD_BASE_URL: ${SACKGELD_BASE_URL:?set SACKGELD_BASE_URL in .env}
+      SACKGELD_DATABASE_URL_FILE: /run/secrets/database_url
+      SACKGELD_TRUST_PROXY: ${SACKGELD_TRUST_PROXY:-true}
+      SACKGELD_LOG_LEVEL: ${SACKGELD_LOG_LEVEL:-info}
+      SACKGELD_DEMO_MODE: ${SACKGELD_DEMO_MODE:-false}
+    secrets: [database_url]
+    volumes:
+      - app-data:/data
+    ports:
+      - "${SACKGELD_BIND:-127.0.0.1:8080}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal, web]
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [caddy]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      SACKGELD_DOMAIN: ${SACKGELD_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web]
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  database_url:
+    file: ./secrets/database_url
+
+volumes:
+  db-data:
+  app-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:
+    internal: true
+  web:

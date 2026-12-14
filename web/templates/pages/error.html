@@ -1,0 +1,7 @@
+{{define "content"}}
+<section class="card narrow center">
+  <p class="error-code">{{.Data.Status}}</p>
+  <h1>{{.T .Data.Message}}</h1>
+  <a class="btn btn-primary" href="/">{{.T "error.home"}}</a>
+</section>
+{{end}}

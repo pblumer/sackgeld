@@ -1,0 +1,11 @@
+{{define "content"}}
+<h1>{{.T "children.title"}}</h1>
+{{if .Data.Cards}}
+<ul class="menu" role="list">
+{{range .Data.Cards}}
+  <li><a class="menu-item" href="/c/{{uuid .Member.ID}}">{{template "avatar" .Member.Avatar}}<span>{{.Member.DisplayName}}{{if not .Member.Active}} <span class="status status-inactive">{{$.T "member.inactive"}}</span>{{end}}<br><span class="muted small">{{$.T "balance.free" "amount" ($.M .Balances.Free)}}</span></span><strong>{{$.M .Balances.Total}}</strong>{{template "icon" "chevron"}}</a></li>
+{{end}}
+</ul>
+{{else}}<p class="empty">{{.T "parent.no_children"}}</p>{{end}}
+<a class="btn" href="/settings#add-child">{{template "icon" "plus"}} {{.T "settings.add_child"}}</a>
+{{end}}

@@ -1,0 +1,22 @@
+{{define "navitem"}}<li><a href="{{.Href}}" {{if eq .P.Nav .Key}}aria-current="page"{{end}}>{{template "icon" .Icon}}<span>{{.P.T .Label}}</span>{{if .Badge}}<span class="badge" aria-label="{{.P.N "nav.pending_count" .Badge}}">{{.Badge}}</span>{{end}}</a></li>{{end}}
+
+{{define "nav"}}
+<nav class="bottomnav" aria-label="{{.T "nav.main"}}">
+  <ul role="list">
+  {{if .IsParent}}
+    {{template "navitem" (dict "P" . "Href" "/parent" "Key" "overview" "Icon" "home" "Label" "nav.overview")}}
+    {{template "navitem" (dict "P" . "Href" "/children" "Key" "children" "Icon" "users" "Label" "nav.children")}}
+    {{template "navitem" (dict "P" . "Href" "/history" "Key" "history" "Icon" "list" "Label" "nav.history")}}
+    {{template "navitem" (dict "P" . "Href" "/requests" "Key" "requests" "Icon" "inbox" "Label" "nav.requests" "Badge" .Pending)}}
+    {{template "navitem" (dict "P" . "Href" "/settings" "Key" "settings" "Icon" "settings" "Label" "nav.settings")}}
+  {{else}}
+    {{$base := print "/c/" (uuid .P.UserID)}}
+    {{template "navitem" (dict "P" . "Href" $base "Key" "overview" "Icon" "home" "Label" "nav.overview")}}
+    {{template "navitem" (dict "P" . "Href" (print $base "/goals") "Key" "savings" "Icon" "piggy" "Label" "nav.savings")}}
+    {{template "navitem" (dict "P" . "Href" (print $base "/tx") "Key" "history" "Icon" "list" "Label" "nav.history")}}
+    {{template "navitem" (dict "P" . "Href" "/requests" "Key" "requests" "Icon" "inbox" "Label" "nav.requests")}}
+    {{template "navitem" (dict "P" . "Href" "/profile" "Key" "profile" "Icon" "user" "Label" "nav.profile")}}
+  {{end}}
+  </ul>
+</nav>
+{{end}}

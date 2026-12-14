@@ -1,0 +1,12 @@
+.git
+.github
+bin
+dist
+data
+docs
+tests/e2e/node_modules
+tests/e2e/test-results
+tests/e2e/playwright-report
+*.md
+!README.md
+deploy/.env

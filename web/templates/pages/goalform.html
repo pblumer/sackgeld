@@ -1,0 +1,16 @@
+{{define "content"}}{{$base := .ChildBase}}
+<div class="pagehead"><a class="back" href="{{$base}}/goals" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.TitleText}}</h1></div>
+<form method="post" class="form">
+  {{template "csrf" .}}
+  {{template "formerror" .}}
+  {{template "text" (dict "P" . "Name" "name" "Label" "goals.name" "Required" true "Autofocus" true "Max" 60)}}
+  {{template "money" (dict "P" . "Name" "target" "Label" "goals.target" "Required" true)}}
+  <fieldset class="field"><legend>{{.T "goals.icon"}}</legend>
+    <div class="icon-grid">{{range .Data.Icons}}<label class="icon-option"><input type="radio" name="icon" value="{{.}}" {{if eq ($.V "icon") .}}checked{{end}}>{{template "icon" .}}<span class="visually-hidden">{{$.T (print "icon." .)}}</span></label>{{end}}</div>
+  </fieldset>
+  {{template "date" (dict "P" . "Name" "target_date" "Label" "goals.target_date_label" "Optional" true)}}
+  {{template "textarea" (dict "P" . "Name" "description" "Label" "goals.description")}}
+  <input type="hidden" name="priority" value="{{if .V "priority"}}{{.V "priority"}}{{else}}100{{end}}">
+  <button class="btn btn-primary btn-block">{{template "icon" "check"}} {{.T "common.save"}}</button>
+</form>
+{{end}}

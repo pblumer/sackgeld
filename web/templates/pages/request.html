@@ -1,0 +1,45 @@
+{{define "content"}}{{$r := .Data.R}}{{$b := .Data.B}}
+<div class="pagehead"><a class="back" href="/requests" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{$r.Description}}</h1></div>
+<section class="card">
+  <p class="tx-big">{{.M $r.Amount}}</p>
+  <p>{{template "status" (dict "P" . "S" $r.Status)}}</p>
+  <dl class="kv">
+    <div><dt>{{.T "requests.child"}}</dt><dd>{{$r.ChildName}}</dd></div>
+    <div><dt>{{.T "requests.kind"}}</dt><dd>{{.T (print "requestkind." $r.Kind)}}</dd></div>
+    {{if $r.GoalName}}<div><dt>{{.T "requests.goal"}}</dt><dd>{{$r.GoalName}}</dd></div>{{end}}
+    <div><dt>{{.T "requests.created"}}</dt><dd>{{.DT $r.CreatedAt}}</dd></div>
+    {{if $r.Status.Open}}<div><dt>{{.T "requests.expires"}}</dt><dd>{{.DT $r.ExpiresAt}}</dd></div>{{end}}
+    {{if $r.Notes}}<div><dt>{{.T "requests.message"}}</dt><dd>{{$r.Notes}}</dd></div>{{end}}
+    {{if $r.DecidedByName}}<div><dt>{{.T "requests.decided_by"}}</dt><dd>{{$r.DecidedByName}}{{with $r.DecidedAt}}, {{$.DT .}}{{end}}</dd></div>{{end}}
+    {{if $r.DecisionNote}}<div><dt>{{.T "requests.note"}}</dt><dd>{{$r.DecisionNote}}</dd></div>{{end}}
+    {{if $r.TransactionID.Valid}}<div><dt>{{.T "requests.transaction"}}</dt><dd><a href="/tx/{{uuid $r.TransactionID}}">{{.T "tx.view"}}</a></dd></div>{{end}}
+  </dl>
+  {{if eq (str $r.Status) "approved"}}<p class="alert">{{template "icon" "lock"}} {{.T "requests.reserved_note" "amount" (.M $r.Amount)}}</p>{{end}}
+  {{template "formerror" .}}
+</section>
+{{if and .Data.CanDecide $r.Status.Open}}
+<section class="card">
+  {{if eq (str $r.Status) "pending"}}
+  <h2 class="h3">{{.T "requests.decide"}}</h2>
+  <p class="small">{{.T "balance.free_pocket" "amount" (.M $b.FreePocket)}} · {{.T "balance.cash_now" "amount" (.M $b.Cash)}}</p>
+  <form method="post" action="/requests/{{uuid $r.ID}}/approve" class="form">{{template "csrf" .}}
+    <div class="field"><label for="f-note">{{.T "requests.note"}} <span class="optional">({{.T "common.optional"}})</span></label><input id="f-note" name="note" maxlength="200"></div>
+    <button class="btn btn-primary">{{template "icon" "check"}} {{.T "requests.approve"}}</button>
+    <button class="btn btn-danger" formaction="/requests/{{uuid $r.ID}}/reject">{{template "icon" "x"}} {{.T "requests.reject"}}</button>
+  </form>
+  {{else}}
+  <h2 class="h3">{{.T "requests.execute_title"}}</h2>
+  <p class="small">{{.T (print "requests.execute_hint_" $r.Kind)}}</p>
+  <form method="post" action="/requests/{{uuid $r.ID}}/execute" class="form">{{template "csrf" .}}
+    {{template "money" (dict "P" . "Name" "amount" "Label" "requests.final_amount" "Required" true)}}
+    <button class="btn btn-primary" data-once>{{template "icon" "check"}} {{.T "requests.execute"}}</button>
+    <button class="btn" formaction="/requests/{{uuid $r.ID}}/revise">{{.T "requests.revise"}}</button>
+  </form>
+  <form method="post" action="/requests/{{uuid $r.ID}}/reject" class="form">{{template "csrf" .}}<button class="btn btn-danger btn-small">{{.T "requests.withdraw_approval"}}</button></form>
+  {{end}}
+</section>
+{{end}}
+{{if .Data.CanCancel}}
+<form method="post" action="/requests/{{uuid $r.ID}}/cancel">{{template "csrf" .}}<button class="btn btn-block" data-confirm="{{.T "requests.cancel_confirm"}}">{{template "icon" "x"}} {{.T "requests.cancel"}}</button></form>
+{{end}}
+{{end}}

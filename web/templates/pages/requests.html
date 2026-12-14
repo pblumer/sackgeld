@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1>{{.T "requests.title"}}</h1>
+{{if .IsChild}}<a class="btn btn-primary" href="/c/{{uuid .P.UserID}}/requests/new">{{template "icon" "send"}} {{.T "requests.new"}}</a>{{end}}
+<section class="section"><h2>{{.T "requests.open"}}</h2>
+{{if .Data.Open}}{{template "reqlist" (dict "P" . "L" .Data.Open)}}{{else}}<p class="empty">{{.T "requests.none_open"}}</p>{{end}}
+</section>
+{{if .Data.Closed}}<section class="section"><h2>{{.T "requests.closed"}}</h2>{{template "reqlist" (dict "P" . "L" .Data.Closed)}}</section>{{end}}
+{{end}}
+{{define "reqlist"}}{{$p := .P}}
+<ul class="menu" role="list">{{range .L}}
+  <li><a class="menu-item" href="/requests/{{uuid .ID}}"><span>{{if $p.IsParent}}{{.ChildName}}: {{end}}{{.Description}}<br><span class="small muted">{{$p.T (print "requestkind." .Kind)}} · {{$p.D .CreatedAt}}</span></span><span class="req-right"><strong>{{$p.M .Amount}}</strong>{{template "status" (dict "P" $p "S" .Status)}}</span>{{template "icon" "chevron"}}</a></li>
+{{end}}</ul>
+{{end}}

@@ -1,0 +1,14 @@
+{{define "content"}}
+<div class="pagehead"><a class="back" href="/settings" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "delete.title"}}</h1></div>
+<section class="card danger-zone">
+  <p class="alert alert-error">{{template "icon" "warning"}} {{.T "delete.warning"}}</p>
+  <ul><li>{{.T "delete.item_ledger"}}</li><li>{{.T "delete.item_members"}}</li><li>{{.T "delete.item_files"}}</li></ul>
+  <p>{{.T "delete.export_first"}} <a href="/export">{{.T "export.title"}}</a></p>
+  <form method="post" class="form">{{template "csrf" .}}
+    <div class="field"><label for="f-conf">{{.T "delete.confirm_label" "name" .Data.Family.Name}}</label>
+      <input id="f-conf" name="confirmation" required autocomplete="off" {{if .Err "confirmation"}}aria-invalid="true" aria-describedby="conf-error"{{end}}>
+      {{with .Err "confirmation"}}<p class="field-error" id="conf-error">{{.}}</p>{{end}}</div>
+    <button class="btn btn-danger btn-block" data-confirm="{{.T "delete.final_confirm"}}">{{template "icon" "trash"}} {{.T "delete.button"}}</button>
+  </form>
+</section>
+{{end}}

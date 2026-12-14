@@ -1,0 +1,20 @@
+{{define "content"}}
+<section class="hero">
+  {{template "logo"}}
+  <h1>Sackgeld</h1>
+  <p class="tagline">{{.T "app.tagline"}}</p>
+  <ul class="feature-list" role="list">
+    <li>{{template "icon" "card"}} {{.T "welcome.feature_accounts"}}</li>
+    <li>{{template "icon" "piggy"}} {{.T "welcome.feature_goals"}}</li>
+    <li>{{template "icon" "shield"}} {{.T "welcome.feature_privacy"}}</li>
+  </ul>
+  <div class="stack">
+    <a class="btn btn-primary btn-block" href="/login">{{template "icon" "key"}} {{.T "welcome.sign_in"}}</a>
+    {{if .DemoMode}}<a class="btn btn-block" href="/demo">{{template "icon" "sparkle"}} {{.T "demo.title"}}</a>{{end}}
+  </div>
+  {{if not .Data.HasFamilies}}<p class="hint">{{.T "welcome.no_family"}}</p>{{end}}
+  <p class="hint">{{.T "welcome.invited"}}</p>
+  <p class="muted small"><a href="/recover">{{.T "welcome.lost_access"}}</a></p>
+  <p class="muted small">{{.T "welcome.not_a_bank"}}</p>
+</section>
+{{end}}

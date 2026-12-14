@@ -1,0 +1,85 @@
+{{define "content"}}{{$t := .Data.T}}
+<div class="pagehead"><a class="back" href="{{if .Child}}{{.ChildBase}}/tx{{else}}/history{{end}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{$t.Description}}</h1></div>
+<section class="card tx-detail">
+  <p class="tx-big {{if pos $t.WealthDelta}}amount-in{{else if isneg $t.WealthDelta}}amount-out{{else}}amount-transfer{{end}}">{{if eq (str $t.Class) "transfer"}}{{.M $t.Amount}}{{else}}{{.MS $t.WealthDelta}}{{end}}</p>
+  <p class="muted">{{.T (print "txtype." $t.Type)}} · {{.T (print "class." $t.Class)}}</p>
+  {{if eq (str $t.Class) "transfer"}}<p class="alert">{{template "icon" "info"}} {{.T "tx.transfer_explain"}}</p>{{end}}
+  <dl class="kv">
+    <div><dt>{{.T "tx.from"}}</dt><dd>{{.AccountName $t.SourceKind}}</dd></div>
+    <div><dt>{{.T "tx.to"}}</dt><dd>{{.AccountName $t.DestKind}}</dd></div>
+    <div><dt>{{.T "common.date"}}</dt><dd>{{.DLY $t.EffectiveDate}}</dd></div>
+    {{with .CatName $t.CategoryID}}<div><dt>{{$.T "common.category"}}</dt><dd>{{.}}</dd></div>{{end}}
+    <div><dt>{{.T "tx.recorded_by"}}</dt><dd>{{if eq $t.Origin "system"}}{{.T "tx.origin_system"}}{{else}}{{$t.ActorName}}{{end}}{{if $t.EnteredByChild}} · {{.T "tx.entered_by_child"}}{{end}}</dd></div>
+    <div><dt>{{.T "tx.recorded_at"}}</dt><dd>{{.DT $t.CreatedAt}}</dd></div>
+    {{if $t.Notes}}<div><dt>{{.T "common.notes"}}</dt><dd>{{$t.Notes}}</dd></div>{{end}}
+    {{if $t.RequestID.Valid}}<div><dt>{{.T "tx.request"}}</dt><dd><a href="/requests/{{uuid $t.RequestID}}">{{.T "tx.view_request"}}</a></dd></div>{{end}}
+  </dl>
+  {{with .Data.Original}}<p class="small">{{template "icon" "link"}} {{$.T "tx.relates_to"}} <a href="/tx/{{uuid .ID}}">{{.Description}} ({{$.M .Amount}}, {{$.D .EffectiveDate}})</a></p>{{end}}
+  {{if .Data.Related}}
+  <h2 class="h3">{{.T "tx.related"}}</h2>
+  <ul class="txlist compact" role="list">{{range .Data.Related}}{{template "txrow" (dict "P" $ "T" .)}}{{end}}</ul>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2 class="h3">{{template "icon" "image"}} {{.T "tx.receipt"}}</h2>
+  {{with .Data.Att}}
+    <a href="/files/{{uuid .ID}}" target="_blank" rel="noopener"><img class="receipt" src="/files/{{uuid .ID}}" alt="{{$.T "tx.receipt_alt" "description" $t.Description}}" loading="lazy"></a>
+    {{if $.Data.CanAttach}}<form method="post" action="/attachments/transaction/{{uuid .ID}}/delete" class="inline-form">{{template "csrf" $}}<input type="hidden" name="back" value="{{$.Path}}"><button class="btn btn-small btn-danger" data-confirm="{{$.T "tx.receipt_delete_confirm"}}">{{template "icon" "trash"}} {{$.T "common.delete"}}</button></form>{{end}}
+  {{else}}
+    {{if .Data.CanAttach}}
+    <form method="post" action="/attachments/transaction/{{uuid $t.ID}}" enctype="multipart/form-data" class="form">
+      {{template "csrf" .}}<input type="hidden" name="back" value="{{.Path}}">
+      <div class="field"><label for="f-file">{{.T "tx.receipt_add"}}</label><input id="f-file" name="file" type="file" accept="image/jpeg,image/png" capture="environment" required></div>
+      <button class="btn btn-small">{{template "icon" "upload"}} {{.T "common.upload"}}</button>
+      <p class="hint">{{.T "tx.receipt_hint"}}</p>
+    </form>
+    {{else}}<p class="muted">{{.T "tx.no_receipt"}}</p>{{end}}
+  {{end}}
+</section>
+
+{{if .Data.CanRefund}}
+<section class="card">
+  <h2 class="h3">{{template "icon" "undo"}} {{.T "tx.refund_title"}}</h2>
+  <p class="small">{{.T "tx.refund_explain" "amount" (.M .Data.Refundable)}}</p>
+  <form method="post" action="/tx/{{uuid $t.ID}}/refund" class="form">
+    {{template "csrf" .}}{{template "idem" .}}
+    {{with .Err "refund"}}<p class="field-error" role="alert">{{.}}</p>{{end}}
+    <div class="field"><label for="f-ramount">{{.T "common.amount"}}</label>
+      <div class="money-input"><span class="currency" aria-hidden="true">CHF</span><input id="f-ramount" name="amount" inputmode="decimal" value="{{.MI .Data.Refundable}}" required></div></div>
+    <div class="field"><label for="f-rdesc">{{.T "common.description"}} <span class="optional">({{.T "common.optional"}})</span></label><input id="f-rdesc" name="description" maxlength="120"></div>
+    <button class="btn" data-once>{{.T "tx.refund_button"}}</button>
+  </form>
+</section>
+{{end}}
+
+{{if .Data.CanCorrect}}
+<section class="card">
+  <details>
+    <summary class="h3">{{template "icon" "edit"}} {{.T "tx.correct_title"}}</summary>
+    <p class="small">{{.T "tx.correct_explain"}}</p>
+    <form method="post" action="/tx/{{uuid $t.ID}}/correct" class="form">
+      {{template "csrf" .}}{{template "idem" .}}
+      {{with .Err "correct"}}<p class="field-error" role="alert">{{.}}</p>{{end}}
+      <div class="field"><label for="f-camount">{{.T "tx.correct_amount"}}</label>
+        <div class="money-input"><span class="currency" aria-hidden="true">CHF</span><input id="f-camount" name="amount" inputmode="decimal" value="{{.MI $t.Amount}}" required></div></div>
+      <div class="field"><label for="f-cdesc">{{.T "common.description"}}</label><input id="f-cdesc" name="description" maxlength="120" value="{{$t.Description}}" required></div>
+      <div class="field"><label for="f-ccat">{{.T "common.category"}}</label><select id="f-ccat" name="category"><option value="">—</option>
+        {{range .Data.CatList}}<option value="{{uuid .ID}}" {{if eq (uuid $t.CategoryID) (uuid .ID)}}selected{{end}}>{{$.Cat .}}</option>{{end}}</select></div>
+      <div class="field"><label for="f-cdate">{{.T "common.date"}}</label><input id="f-cdate" name="date" type="date" value="{{$t.EffectiveDate.Format "2006-01-02"}}" max="{{.Today.Format "2006-01-02"}}"></div>
+      <div class="field"><label for="f-creason">{{.T "tx.reason"}}</label><input id="f-creason" name="reason" maxlength="200" required></div>
+      <button class="btn" data-once>{{.T "tx.correct_button"}}</button>
+    </form>
+    <hr>
+    <h3 class="h4">{{.T "tx.reverse_title"}}</h3>
+    <p class="small">{{.T "tx.reverse_explain"}}</p>
+    <form method="post" action="/tx/{{uuid $t.ID}}/reverse" class="form">
+      {{template "csrf" .}}{{template "idem" .}}
+      {{with .Err "reverse"}}<p class="field-error" role="alert">{{.}}</p>{{end}}
+      <div class="field"><label for="f-vreason">{{.T "tx.reason"}}</label><input id="f-vreason" name="reason" maxlength="200" required></div>
+      <button class="btn btn-danger" data-once data-confirm="{{.T "tx.reverse_confirm"}}">{{template "icon" "undo"}} {{.T "tx.reverse_button"}}</button>
+    </form>
+  </details>
+</section>
+{{end}}
+{{end}}

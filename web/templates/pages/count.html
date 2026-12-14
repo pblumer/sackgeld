@@ -1,0 +1,42 @@
+{{define "content"}}{{$base := .ChildBase}}{{$b := .Data.B}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "count.title"}}</h1></div>
+{{with .Data.Rec}}
+  {{$d := .Difference}}
+  <section class="card">
+    <dl class="kv">
+      <div><dt>{{$.T "count.recorded"}}</dt><dd>{{$.M .Recorded}}</dd></div>
+      <div><dt>{{$.T "count.counted"}}</dt><dd>{{$.M .Counted}}</dd></div>
+      <div class="kv-strong"><dt>{{$.T "count.difference"}}</dt><dd>{{$.MS $d}}</dd></div>
+    </dl>
+    {{if eq (str $d) "0"}}
+      <p class="alert alert-success">{{template "icon" "check"}} {{$.T "count.matches"}}</p>
+      <a class="btn btn-primary btn-block" href="{{$base}}">{{$.T "common.done"}}</a>
+    {{else}}
+      <p>{{if pos $d}}{{$.T "count.more_than_recorded"}}{{else}}{{$.T "count.less_than_recorded"}}{{end}}</p>
+      <p class="small muted">{{$.T "count.check_first"}}</p>
+      {{if $.Data.CashTx}}<details><summary>{{$.T "count.recent_cash"}}</summary>{{template "txlist" (dict "P" $ "Txs" $.Data.CashTx)}}</details>{{end}}
+      <div class="stack">
+        <a class="btn" href="{{$base}}/cash/expense">{{template "icon" "minus"}} {{$.T "count.add_forgotten_expense"}}</a>
+        <a class="btn" href="{{$base}}/cash/income">{{template "icon" "plus"}} {{$.T "count.add_forgotten_income"}}</a>
+      </div>
+      <form method="post" class="form">
+        {{template "csrf" $}}{{template "idem" $}}
+        {{template "formerror" $}}
+        <input type="hidden" name="expected" value="{{$.MI .Recorded}}">
+        <input type="hidden" name="counted" value="{{$.MI .Counted}}">
+        <div class="field"><label for="f-reason">{{$.T "count.reason"}}</label>
+          <input id="f-reason" name="reason" required maxlength="200" value="{{$.V "reason"}}" placeholder="{{$.T "count.reason_placeholder"}}"></div>
+        <button class="btn btn-primary btn-block" data-once>{{$.T "count.adjust"}}</button>
+        <p class="hint">{{$.T "count.adjust_hint"}}</p>
+      </form>
+    {{end}}
+  </section>
+{{else}}
+  <p class="lead">{{.T "count.intro"}}</p>
+  <form method="get" class="form">
+    {{template "money" (dict "P" . "Name" "counted" "Label" "count.how_much" "Required" true "Autofocus" true)}}
+    <button class="btn btn-primary btn-block">{{.T "count.compare"}}</button>
+  </form>
+  <p class="small muted">{{.T "count.hidden_note"}}</p>
+{{end}}
+{{end}}

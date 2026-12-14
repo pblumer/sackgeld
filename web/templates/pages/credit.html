@@ -1,0 +1,26 @@
+{{define "content"}}{{$base := .ChildBase}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "credit.title"}}</h1></div>
+<form method="post" class="form">
+  {{template "csrf" .}}{{template "idem" .}}
+  {{template "formerror" .}}
+  <fieldset class="field">
+    <legend>{{.T "credit.kind"}}</legend>
+    <div class="segmented">
+    {{range .Data.Types}}<label><input type="radio" name="type" value="{{.}}" {{if eq ($.V "type") .}}checked{{end}}><span>{{$.T (print "txtype." .)}}</span></label>{{end}}
+    </div>
+    <p class="hint">{{.T "credit.kind_hint"}}</p>
+  </fieldset>
+  {{template "money" (dict "P" . "Name" "amount" "Label" "common.amount" "Required" true "Autofocus" true)}}
+  <fieldset class="field">
+    <legend>{{.T "credit.to"}}</legend>
+    <label class="radio"><input type="radio" name="to" value="pocket" {{if ne (.V "to") "cash"}}checked{{end}}> {{template "icon" "card"}} {{.T "account.pocket"}}</label>
+    <label class="radio"><input type="radio" name="to" value="cash" {{if eq (.V "to") "cash"}}checked{{end}}> {{template "icon" "wallet"}} {{.T "credit.to_cash"}}</label>
+  </fieldset>
+  {{template "text" (dict "P" . "Name" "description" "Label" "common.description" "Optional" true)}}
+  <details class="more-fields"><summary>{{.T "common.more_options"}}</summary>
+    {{template "date" (dict "P" . "Name" "date" "Label" "common.date" "Max" (.Today.Format "2006-01-02"))}}
+    {{template "textarea" (dict "P" . "Name" "notes" "Label" "common.notes")}}
+  </details>
+  <button class="btn btn-primary btn-block" data-once>{{template "icon" "check"}} {{.T "common.save"}}</button>
+</form>
+{{end}}

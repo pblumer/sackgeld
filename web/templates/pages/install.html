@@ -1,0 +1,14 @@
+{{define "content"}}
+<section class="card">
+  {{if .Data.Welcome}}<div class="alert alert-success" role="status">{{template "icon" "check"}} {{.T "install.connected"}}</div>{{end}}
+  <h1>{{.T "install.title"}}</h1>
+  <p>{{.T "install.intro"}}</p>
+  <button type="button" class="btn btn-primary" data-install hidden>{{template "icon" "download"}} {{.T "install.button"}}</button>
+  {{$pl := .Data.Platform}}
+  <details {{if eq $pl "ios"}}open{{end}}><summary>{{.T "install.ios_title"}}</summary><ol><li>{{.T "install.ios_1"}}</li><li>{{.T "install.ios_2"}}</li><li>{{.T "install.ios_3"}}</li></ol></details>
+  <details {{if eq $pl "android"}}open{{end}}><summary>{{.T "install.android_title"}}</summary><ol><li>{{.T "install.android_1"}}</li><li>{{.T "install.android_2"}}</li></ol></details>
+  <details {{if or (eq $pl "macos") (eq $pl "windows") (eq $pl "linux")}}open{{end}}><summary>{{.T "install.desktop_title"}}</summary><p>{{.T "install.desktop"}}</p></details>
+  <p class="hint">{{.T "install.offline_note"}}</p>
+  {{if .P}}<a class="btn btn-block" href="/">{{.T "install.continue"}}</a>{{else}}<a class="btn btn-block" href="/welcome">{{.T "common.back"}}</a>{{end}}
+</section>
+{{end}}

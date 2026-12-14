@@ -1,0 +1,33 @@
+{{define "content"}}{{$base := .ChildBase}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "allowance.title"}}</h1></div>
+{{with .Data.Next}}<p class="next-allowance">{{template "icon" "calendar"}} <span>{{$.T "dashboard.next_allowance" "amount" ($.M .Amount) "date" ($.RelDay .Date)}}</span></p>{{end}}
+{{if .Data.Weekly}}<p class="small muted">{{.T "allowance.weekly_equivalent" "amount" (.M .Data.Weekly)}}</p>{{end}}
+{{if .Data.Rules}}
+<ul class="rule-list" role="list">
+{{range .Data.Rules}}
+  <li class="card rule">
+    <div class="rule-head"><h2 class="h3">{{.Name}}</h2><strong>{{$.M .Amount}}</strong></div>
+    <p>{{if eq (str .Schedule.Recurrence) "monthly"}}{{$.T "allowance.every_month" "day" .Schedule.DayOfMonth}}{{else if eq (str .Schedule.Recurrence) "biweekly"}}{{$.T "allowance.every_second_week" "weekday" ($.T (print "weekday." (printf "%d" .Schedule.Weekday)))}}{{else}}{{$.T "allowance.every_week" "weekday" ($.T (print "weekday." (printf "%d" .Schedule.Weekday)))}}{{end}}</p>
+    <p class="small muted">{{$.T "allowance.from_parent" "name" .OwnerName}} · {{$.T "allowance.since" "date" ($.D .Schedule.Start)}}{{with .Schedule.End}} · {{$.T "allowance.until" "date" ($.D .)}}{{end}}</p>
+    <p>{{if .Ended}}<span class="status status-ended">{{$.T "allowance.ended"}}</span>{{else if .Paused}}<span class="status status-paused">{{template "icon" "pause"}} {{$.T "allowance.paused"}}</span>{{else}}{{with .NextDate}}<span class="small">{{$.T "allowance.next" "date" ($.DL .)}}</span>{{end}}{{end}}</p>
+    {{if and $.Data.CanManage (not .Ended)}}
+    <div class="row-actions">
+      <a class="btn btn-small" href="{{$base}}/allowance/{{uuid .ID}}">{{template "icon" "edit"}} {{$.T "common.edit"}}</a>
+      {{if .Paused}}<form method="post" action="{{$base}}/allowance/{{uuid .ID}}/resume">{{template "csrf" $}}<button class="btn btn-small">{{template "icon" "play"}} {{$.T "allowance.resume"}}</button></form>
+      {{else}}<form method="post" action="{{$base}}/allowance/{{uuid .ID}}/pause">{{template "csrf" $}}<button class="btn btn-small">{{template "icon" "pause"}} {{$.T "allowance.pause"}}</button></form>{{end}}
+      <form method="post" action="{{$base}}/allowance/{{uuid .ID}}/end">{{template "csrf" $}}<button class="btn btn-small btn-danger" data-confirm="{{$.T "allowance.end_confirm"}}">{{$.T "allowance.end"}}</button></form>
+      <a class="btn btn-small" href="?history={{uuid .ID}}#history">{{template "icon" "clock"}} {{$.T "allowance.history"}}</a>
+    </div>
+    {{end}}
+  </li>
+{{end}}
+</ul>
+{{else}}<div class="empty-state">{{template "icon" "calendar"}}<p>{{.T "allowance.empty"}}</p></div>{{end}}
+{{if .Data.CanManage}}<a class="btn btn-primary" href="{{$base}}/allowance/new">{{template "icon" "plus"}} {{.T "allowance.new"}}</a>{{end}}
+<p class="small muted">{{.T "allowance.explain"}}</p>
+{{if .Data.History}}
+<section class="section" id="history"><h2>{{.T "allowance.history"}}</h2>
+<ul class="menu" role="list">{{range .Data.History}}<li class="menu-item static"><span>v{{.Version}} · {{$.T (print "allowance.change_" .Change)}}<br><span class="small muted">{{.ActorName}} · {{$.DT .CreatedAt}}</span></span><strong>{{$.M .Amount}}</strong></li>{{end}}</ul>
+</section>
+{{end}}
+{{end}}

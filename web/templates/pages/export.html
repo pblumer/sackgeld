@@ -1,0 +1,12 @@
+{{define "content"}}
+<h1>{{.T "export.title"}}</h1>
+<section class="card">
+  <p>{{.T "export.intro"}}</p>
+  <ul class="menu" role="list">
+    <li><a class="menu-item" href="/export/transactions.csv" download>{{template "icon" "download"}}<span>{{.T "export.csv"}}<br><span class="small muted">{{.T "export.csv_hint"}}</span></span></a></li>
+    {{if .IsParent}}{{range .Children}}<li><a class="menu-item" href="/export/transactions.csv?child={{uuid .ID}}" download>{{template "icon" "download"}}<span>{{$.T "export.csv_for" "name" .DisplayName}}</span></a></li>{{end}}
+    <li><a class="menu-item" href="/export/family.json" download>{{template "icon" "download"}}<span>{{.T "export.json"}}<br><span class="small muted">{{.T "export.json_hint"}}</span></span></a></li>{{end}}
+  </ul>
+  <p class="small muted">{{.T "export.privacy"}}</p>
+</section>
+{{end}}

@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="pagehead"><a class="back" href="/profile" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "security.title"}}</h1></div>
+<section class="card">
+  <h2 class="h3">{{template "icon" "phone"}} {{.T "security.devices"}}</h2>
+  <ul class="menu" role="list">{{range .Data.Devices}}
+    <li class="menu-item static {{if .RevokedAt}}muted{{end}}"><span>{{.Name}}{{if .Current}} <span class="status status-approved">{{$.T "device.current"}}</span>{{end}}{{if ne (uuid .UserID) (uuid $.P.UserID)}} · {{.UserName}}{{end}}<br>
+      <span class="small muted">{{$.T (print "device.kind_" .Kind)}} · {{$.T "device.added" "date" ($.D .CreatedAt)}}{{with .LastSeenAt}} · {{$.T "device.last_seen" "date" ($.D .)}}{{end}}{{if .RevokedAt}} · {{$.T "device.revoked"}}{{end}}</span></span>
+      {{if and (not .RevokedAt) (not .Current)}}<form method="post" action="/security/devices/{{uuid .ID}}/revoke">{{template "csrf" $}}<button class="btn btn-small btn-danger" data-confirm="{{$.T "device.revoke_confirm"}}">{{$.T "device.revoke"}}</button></form>{{end}}</li>
+  {{end}}</ul>
+  {{if .IsParent}}
+  <button type="button" class="btn" data-webauthn-add>{{template "icon" "key"}} {{.T "security.add_passkey"}}</button>
+  <form method="post" action="/security/device-link" class="inline-form">{{template "csrf" .}}<button class="btn">{{template "icon" "qr"}} {{.T "security.add_device"}}</button></form>
+  <div class="alert alert-error" role="alert" data-webauthn-error hidden></div>
+  {{end}}
+</section>
+{{if .IsParent}}
+<section class="card">
+  <h2 class="h3">{{template "icon" "key"}} {{.T "recovery.title"}}</h2>
+  <p>{{.N "security.codes_left" .Data.CodesLeft}}</p>
+  {{if lt .Data.CodesLeft 3}}<p class="alert">{{template "icon" "warning"}} {{.T "security.codes_low"}}</p>{{end}}
+  <form method="post" action="/security/recovery-codes">{{template "csrf" .}}<button class="btn" data-confirm="{{.T "security.regenerate_confirm"}}">{{.T "security.regenerate"}}</button></form>
+</section>
+{{end}}
+<section class="card">
+  <h2 class="h3">{{template "icon" "lock"}} {{.T "security.sessions"}}</h2>
+  <p class="small">{{.T "security.sessions_hint"}}</p>
+  <form method="post" action="/security/sessions/revoke">{{template "csrf" .}}<button class="btn">{{.T "security.revoke_sessions"}}</button></form>
+</section>
+{{end}}

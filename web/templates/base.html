@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="{{if eq .Locale "en"}}en{{else}}de-CH{{end}}" data-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.TitleText}} · Sackgeld</title>
+<meta name="description" content="{{.T "app.tagline"}}">
+<meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1416" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="same-origin">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true}'>
+{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">{{end}}
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<link rel="stylesheet" href="/static/css/app.css?v={{.Asset}}">
+<script src="/static/vendor/htmx.min.js?v={{.Asset}}" defer></script>
+<script src="/static/js/app.js?v={{.Asset}}" defer></script>
+</head>
+<body class="{{if .P}}{{if .IsParent}}role-parent{{else}}role-child{{end}}{{else}}anon{{end}}" data-msg-cancelled="{{.T "error.webauthn_cancelled"}}" data-msg-network="{{.T "error.network"}}" data-msg-unsupported="{{.T "login.unsupported"}}" data-msg-copied="{{.T "common.copied"}}">
+<a class="skip" href="#main">{{.T "a11y.skip"}}</a>
+<div class="offline-banner" id="offline-banner" role="status" hidden>{{template "icon" "warning"}} {{.T "offline.banner"}}</div>
+{{if .P}}
+<header class="topbar">
+  <a class="brand" href="/" aria-label="{{.T "nav.home"}}">{{template "logo"}}<span>Sackgeld</span></a>
+  {{if and .IsParent .Children}}
+  <details class="child-switch">
+    <summary>{{if .Child}}{{template "avatar" .Child.Avatar}} {{.Child.DisplayName}}{{else}}{{template "icon" "users"}} {{.T "nav.choose_child"}}{{end}}</summary>
+    <ul role="list">
+      {{range .Children}}<li><a href="/c/{{uuid .ID}}" {{if and $.Child (eq $.Child.ID .ID)}}aria-current="true"{{end}}>{{template "avatar" .Avatar}} {{.DisplayName}}</a></li>{{end}}
+    </ul>
+  </details>
+  {{end}}
+  <a class="topbar-btn" href="/notifications" aria-label="{{.N "nav.notifications_count" .Unread}}">{{template "icon" "bell"}}{{if .Unread}}<span class="badge">{{.Unread}}</span>{{end}}</a>
+</header>
+{{end}}
+<main id="main" class="main" tabindex="-1">
+  {{if .Flash}}<div class="flash {{if .FlashKind}}flash-{{.FlashKind}}{{end}}" role="{{if .FlashKind}}alert{{else}}status{{end}}">{{if .FlashKind}}{{template "icon" "warning"}}{{else}}{{template "icon" "check"}}{{end}}<span>{{.T .Flash}}</span></div>{{end}}
+  {{template "content" .}}
+</main>
+{{if .P}}{{template "nav" .}}{{end}}
+<footer class="footer">
+  <span>Sackgeld {{.Version}}</span>
+  {{if not .P}}<form method="post" action="/locale" class="inline-form">
+    <input type="hidden" name="next" value="{{.Path}}">
+    <label class="visually-hidden" for="locale-switch">{{.T "profile.language"}}</label>
+    <select id="locale-switch" name="locale" data-autosubmit>
+      <option value="de-CH" {{if eq .Locale "de-CH"}}selected{{end}}>Deutsch (Schweiz)</option>
+      <option value="en" {{if eq .Locale "en"}}selected{{end}}>English</option>
+    </select>
+    <noscript><button class="btn btn-small">{{.T "common.ok"}}</button></noscript>
+  </form>{{end}}
+</footer>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{{define "content"}}{{$base := .ChildBase}}{{$s := .Data.Sim}}
+<div class="pagehead"><a class="back" href="{{$base}}/goals" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "calculator.title"}}</h1></div>
+<p class="lead">{{.T "calculator.intro"}}</p>
+<form method="get" class="form" hx-get="{{$base}}/calculator" hx-trigger="input changed delay:400ms, change" hx-target="#calc-result" hx-select="#calc-result" hx-swap="outerHTML">
+  {{if .Data.Goals}}<div class="field"><label for="f-goal">{{.T "calculator.goal"}}</label><select id="f-goal" name="goal"><option value="">{{.T "calculator.free_goal"}}</option>
+    {{range .Data.Goals}}<option value="{{uuid .ID}}" {{if eq ($.V "goal") (uuid .ID)}}selected{{end}}>{{.Name}} ({{$.M .Target}})</option>{{end}}</select></div>{{end}}
+  {{template "money" (dict "P" . "Name" "target" "Label" "calculator.target" "Hint" (.T "calculator.target_hint"))}}
+  {{template "money" (dict "P" . "Name" "income" "Label" "calculator.income")}}
+  <fieldset class="field"><legend>{{.T "calculator.mode"}}</legend><div class="segmented">
+    <label><input type="radio" name="mode" value="amount" {{if ne (.V "mode") "percent"}}checked{{end}}><span>{{.T "calculator.mode_amount"}}</span></label>
+    <label><input type="radio" name="mode" value="percent" {{if eq (.V "mode") "percent"}}checked{{end}}><span>{{.T "calculator.mode_percent"}}</span></label>
+  </div></fieldset>
+  {{template "money" (dict "P" . "Name" "saving" "Label" "calculator.saving")}}
+  <div class="field"><label for="f-pct">{{.T "calculator.percent"}}</label><input id="f-pct" name="percent" type="number" min="0" max="100" step="1" value="{{.V "percent"}}"></div>
+  <noscript><button class="btn">{{.T "calculator.calculate"}}</button></noscript>
+  <button class="btn js-hidden">{{.T "calculator.calculate"}}</button>
+</form>
+<section id="calc-result" class="card calc-result" aria-live="polite">
+  {{if and $s.Target $s.WeeklySaving}}
+    <p class="big">{{.N "calculator.weeks" $s.Weeks}}</p>
+    {{with .Data.Estimate}}<p>{{$.T "calculator.reach_on" "date" ($.MY .)}}</p>{{end}}
+    <dl class="kv">
+      <div><dt>{{.T "calculator.per_week"}}</dt><dd>{{.M $s.WeeklySaving}}</dd></div>
+      <div><dt>{{.T "calculator.left_per_week"}}</dt><dd>{{.M $s.WeeklyFree}}</dd></div>
+      <div><dt>{{.T "calculator.still_needed"}}</dt><dd>{{.M (sub $s.Target $s.Saved)}}</dd></div>
+    </dl>
+    {{if not $s.Feasible}}<p class="alert">{{template "icon" "info"}} {{.T "calculator.not_feasible"}}</p>{{end}}
+    <p class="small muted">{{.T "calculator.note"}}</p>
+    {{if and (.V "goal") $s.Feasible}}
+    <form method="post" action="{{$base}}/calculator">
+      {{template "csrf" .}}<input type="hidden" name="goal" value="{{.V "goal"}}"><input type="hidden" name="mode" value="{{.V "mode"}}">
+      <input type="hidden" name="saving" value="{{.V "saving"}}"><input type="hidden" name="percent" value="{{.V "percent"}}">
+      <button class="btn btn-primary">{{template "icon" "calendar"}} {{.T "calculator.save_auto"}}</button>
+    </form>
+    {{end}}
+  {{else}}
+    <p class="muted">{{.T "calculator.enter_values"}}</p>
+  {{end}}
+</section>
+{{end}}

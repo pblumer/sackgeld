@@ -1,0 +1,40 @@
+{{define "content"}}{{$m := .Data.Me}}
+<h1>{{.T "profile.title"}}</h1>
+<section class="card">
+  <div class="profile-head">{{template "avatar" $m.Avatar}}<div><strong>{{$m.DisplayName}}</strong><br><span class="muted small">{{.T (print "role." $m.Role)}}</span></div></div>
+  <form method="post" class="form">{{template "csrf" .}}
+    {{if .IsParent}}
+    {{template "text" (dict "P" . "Name" "name" "Label" "setup.your_name" "Required" true "Max" 40)}}
+    <fieldset class="field"><legend>{{.T "profile.avatar"}}</legend><div class="icon-grid">
+      {{range .Data.Avatars}}<label class="icon-option"><input type="radio" name="avatar" value="{{.}}" {{if eq ($.V "avatar") .}}checked{{end}}>{{template "avatar" .}}<span class="visually-hidden">{{$.T (print "icon." .)}}</span></label>{{end}}</div></fieldset>
+    {{end}}
+    <div class="field"><label for="f-locale">{{.T "profile.language"}}</label><select id="f-locale" name="locale">
+      <option value="de-CH" {{if eq (.V "locale") "de-CH"}}selected{{end}}>Deutsch (Schweiz)</option>
+      <option value="en" {{if eq (.V "locale") "en"}}selected{{end}}>English</option></select></div>
+    <fieldset class="field"><legend>{{.T "profile.theme"}}</legend><div class="segmented">
+      {{range list "system" "light" "dark"}}<label><input type="radio" name="theme" value="{{.}}" {{if eq ($.V "theme") .}}checked{{end}}><span>{{$.T (print "theme." .)}}</span></label>{{end}}</div></fieldset>
+    <button class="btn btn-primary">{{.T "common.save"}}</button>
+  </form>
+</section>
+<section class="card" id="push">
+  <h2 class="h3">{{template "icon" "bell"}} {{.T "push.title"}}</h2>
+  <p class="small">{{.T "push.intro"}}</p>
+  <p class="small" data-push-status data-subscribed="{{if .Data.Push}}1{{else}}0{{end}}">{{if .Data.Push}}{{.T "push.on"}}{{else}}{{.T "push.off"}}{{end}}</p>
+  <button type="button" class="btn" data-push-enable hidden>{{.T "push.enable"}}</button>
+  <button type="button" class="btn" data-push-disable hidden>{{.T "push.disable"}}</button>
+  <p class="small muted" data-push-unsupported hidden>{{.T "push.unsupported"}}</p>
+  <p class="small muted">{{.T "push.privacy"}}</p>
+</section>
+<section class="card">
+  <ul class="menu" role="list">
+    <li><a class="menu-item" href="/security">{{template "icon" "shield"}}<span>{{.T "security.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/notifications">{{template "icon" "bell"}}<span>{{.T "notifications.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    {{if .IsChild}}<li><a class="menu-item" href="/c/{{uuid .P.UserID}}/insights">{{template "icon" "chart"}}<span>{{.T "insights.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/c/{{uuid .P.UserID}}/allowance">{{template "icon" "calendar"}}<span>{{.T "allowance.title"}}</span>{{template "icon" "chevron"}}</a></li>{{end}}
+    <li><a class="menu-item" href="/export">{{template "icon" "download"}}<span>{{.T "export.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/install">{{template "icon" "phone"}}<span>{{.T "install.title"}}</span>{{template "icon" "chevron"}}</a></li>
+  </ul>
+  <form method="post" action="/logout">{{template "csrf" .}}<button class="btn btn-block">{{template "icon" "logout"}} {{.T "profile.logout"}}</button></form>
+  {{if .IsChild}}<p class="small muted">{{.T "profile.logout_child_hint"}}</p>{{end}}
+</section>
+{{end}}

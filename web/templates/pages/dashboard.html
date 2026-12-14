@@ -1,0 +1,53 @@
+{{define "content"}}{{$o := .Data.O}}{{$base := .ChildBase}}
+{{if .IsChild}}<h1 class="greeting">{{.T "dashboard.hello" "name" .Child.DisplayName}}</h1>{{else}}
+<div class="pagehead"><a class="back" href="/parent" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{template "avatar" .Child.Avatar}} {{.Child.DisplayName}}</h1></div>{{end}}
+
+{{template "balancecard" (dict "P" . "B" $o.Balances)}}
+
+<nav class="action-grid" aria-label="{{.T "dashboard.actions"}}">
+  {{if .IsChild}}
+  <a href="{{$base}}/cash/expense">{{template "icon" "minus"}}<span>{{.T "action.cash_expense"}}</span></a>
+  <a href="{{$base}}/cash/income">{{template "icon" "plus"}}<span>{{.T "action.cash_income"}}</span></a>
+  <a href="{{$base}}/requests/new">{{template "icon" "send"}}<span>{{.T "action.request"}}</span></a>
+  <a href="{{$base}}/count">{{template "icon" "coins"}}<span>{{.T "action.count"}}</span></a>
+  {{else}}
+  <a href="{{$base}}/credit">{{template "icon" "plus"}}<span>{{.T "action.credit"}}</span></a>
+  <a href="{{$base}}/cash/payout">{{template "icon" "swap"}}<span>{{.T "action.payout"}}</span></a>
+  <a href="{{$base}}/purchase">{{template "icon" "receipt"}}<span>{{.T "action.purchase"}}</span></a>
+  <a href="{{$base}}/allowance">{{template "icon" "calendar"}}<span>{{.T "action.allowance"}}</span></a>
+  <a href="{{$base}}/cash/expense">{{template "icon" "minus"}}<span>{{.T "action.cash_expense"}}</span></a>
+  <a href="{{$base}}/count">{{template "icon" "coins"}}<span>{{.T "action.count"}}</span></a>
+  <a href="{{$base}}/cash/return">{{template "icon" "undo"}}<span>{{.T "action.cash_return"}}</span></a>
+  <a href="{{$base}}/profile">{{template "icon" "user"}}<span>{{.T "action.child_profile"}}</span></a>
+  {{end}}
+</nav>
+
+
+{{with $o.Next}}
+<p class="next-allowance">{{template "icon" "calendar"}} <span>{{$.T "dashboard.next_allowance" "amount" ($.M .Amount) "date" ($.RelDay .Date)}}</span></p>
+{{end}}
+
+{{if .Data.Insights}}
+<section class="section insights" aria-labelledby="ins-h">
+  <h2 id="ins-h">{{template "icon" "sparkle"}} {{.T "dashboard.insights"}}</h2>
+  <ul role="list">{{range .Data.Insights}}<li>{{template "icon" .Icon}} <span>{{.Text}}</span></li>{{end}}</ul>
+  <a href="{{$base}}/insights">{{.T "dashboard.more_insights"}} {{template "icon" "chevron"}}</a>
+</section>
+{{else}}
+<p class="section"><a href="{{$base}}/insights">{{template "icon" "chart"}} {{.T "dashboard.more_insights"}} {{template "icon" "chevron"}}</a></p>
+{{end}}
+
+<section class="section" aria-labelledby="goals-h">
+  <div class="section-head"><h2 id="goals-h">{{template "icon" "target"}} {{.T "goals.title"}}</h2><a href="{{$base}}/goals/new">{{template "icon" "plus"}} {{.T "goals.new"}}</a></div>
+  {{if $o.Goals}}
+  <ul class="goal-list" role="list">
+  {{range $o.Goals}}<li class="goal-card"><a href="{{$base}}/goals/{{uuid .ID}}"><span class="goal-icon">{{template "icon" .Icon}}</span><span class="goal-main"><span class="goal-name">{{.Name}}</span><span class="goal-amounts">{{$.T "goals.saved_of" "saved" ($.M .Saved) "target" ($.M .Target)}}</span><progress max="100" value="{{pct .Saved .Target}}" aria-label="{{$.T "goals.progress" "percent" (pct .Saved .Target)}}">{{pct .Saved .Target}}%</progress></span></a></li>{{end}}
+  </ul>
+  {{else}}<p class="empty">{{.T "goals.empty"}}</p>{{end}}
+</section>
+
+<section class="section" aria-labelledby="recent-h">
+  <div class="section-head"><h2 id="recent-h">{{template "icon" "list"}} {{.T "dashboard.recent"}}</h2><a href="{{$base}}/tx">{{.T "dashboard.all"}}</a></div>
+  {{template "txlist" (dict "P" . "Txs" $o.Recent)}}
+</section>
+{{end}}

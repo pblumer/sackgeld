@@ -1,0 +1,1774 @@
+openapi: 3.1.0
+info:
+  title: Sackgeld JSON API
+  version: "1.0.0"
+  summary: Family-managed pocket money records for children and teenagers.
+  description: |
+    JSON API under `/api/v1` (ADR-0017). It uses the same application services as the web UI.
+
+    - **Authentication:** session cookie set by the WebAuthn ceremony endpoints. The cookie is named
+      `__Host-sg_session` when the server runs on HTTPS (`sg_session` in plain-HTTP development). Children's
+      devices without a passkey may instead carry a device-key cookie (`__Host-sg_device` / `sg_device`); the
+      server then opens a new session transparently.
+    - **CSRF:** every non-GET/HEAD/OPTIONS request is rejected with 403 if its `Origin` header differs from
+      the configured origin (without `Origin`, `Sec-Fetch-Site` must be absent, `same-origin` or `none`). Requests with a valid session must also carry the `X-CSRF-Token`
+      header (exempt: `/auth/login/begin`, `/auth/login/finish`). The token is currently only exposed in the
+      `<meta name="csrf-token">` tag of server-rendered pages.
+    - **Money:** integers in minor units (Rappen); currency is always `CHF`.
+    - **Authorization:** checked server-side per request. Objects of other families or of children the
+      principal may not access return 404 `not_found`.
+    - **Idempotency:** financial commands require an idempotency key, either in the `Idempotency-Key` header
+      or in the body field `idempotency_key` (header wins; 1-100 characters after trimming). Missing or
+      too long → 400 `idempotency_key_required`. A retried key returns the original transaction; a key reused
+      for a different command → 409 `duplicate_submission`.
+    - **Request bodies** are JSON (max 64 KiB) and decoded strictly: unknown fields → 400 `invalid_json`
+      (except `/auth/register/begin`).
+    - **Errors** use `{"error": {"code": "...", "message": "..."}}`; `message` is localized to the
+      principal's locale (default `en`).
+    - Unknown `/api/` paths and methods → 404 `not_found`. Responses carry `Cache-Control: no-store`.
+servers:
+  - url: /api/v1
+security:
+  - cookieAuth: []
+tags:
+  - name: auth
+  - name: profile
+  - name: balances
+  - name: transactions
+  - name: cash
+  - name: allowance
+  - name: goals
+  - name: wishes
+  - name: requests
+  - name: categories
+  - name: analytics
+  - name: notifications
+  - name: devices
+  - name: push
+  - name: exports
+
+paths:
+  # ---------------------------------------------------------------------------
+  # Authentication (WebAuthn ceremonies)
+  # ---------------------------------------------------------------------------
+  /auth/register/begin:
+    post:
+      tags: [auth]
+      operationId: registerBegin
+      summary: Start a passkey registration ceremony
+      description: |
+        Rate limited (20/min per IP, shared with finish). Sets the short-lived ceremony cookie
+        (`__Host-sg_ceremony`, SameSite=Strict). Purpose `add` requires a signed-in session.
+        Unknown body fields are ignored here. All service errors map to 400.
+      security:
+        - {}
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterBeginInput' }
+      responses:
+        '200':
+          description: WebAuthn credential creation options (go-webauthn `protocol.CredentialCreation`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebAuthnOptions' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/register/finish:
+    post:
+      tags: [auth]
+      operationId: registerFinish
+      summary: Complete a passkey registration ceremony
+      description: |
+        Verifies the authenticator response against the ceremony cookie (single use, cleared on every call),
+        creates the account/device/passkey and, where applicable, opens a session (sets the session cookie).
+        `purpose` must equal the purpose used in `begin`. Rate limited (20/min per IP).
+      security:
+        - {}
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - name: purpose
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/RegistrationPurpose' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: WebAuthn `PublicKeyCredential` (attestation response) as JSON, max 64 KiB.
+              type: object
+      responses:
+        '200':
+          description: Registration completed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirect, recovery_codes]
+                properties:
+                  redirect:
+                    type: string
+                    description: '`/` (setup, parent), `/security` (add) or `/install?welcome=1` (device).'
+                  recovery_codes:
+                    type: [array, 'null']
+                    items: { type: string }
+                    description: One-time recovery codes, only for newly registered parents; otherwise null.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/login/begin:
+    post:
+      tags: [auth]
+      operationId: loginBegin
+      summary: Start a passkey login ceremony
+      description: Discoverable-credential login. No request body is read. Sets the ceremony cookie. Rate limited (30/min per IP). CSRF-exempt.
+      security: [{}]
+      responses:
+        '200':
+          description: WebAuthn assertion options (go-webauthn `protocol.CredentialAssertion`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebAuthnOptions' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /auth/login/finish:
+    post:
+      tags: [auth]
+      operationId: loginFinish
+      summary: Complete a passkey login ceremony
+      description: Verifies the assertion and sets the session cookie. Rate limited (30/min per IP). CSRF-exempt.
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: WebAuthn `PublicKeyCredential` (assertion response) as JSON, max 64 KiB.
+              type: object
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirect]
+                properties:
+                  redirect: { type: string, const: / }
+        '400':
+          description: Malformed credential (`invalid_credential`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Verification failed (`auth_failed`), for any service error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  # ---------------------------------------------------------------------------
+  # Profile and children
+  # ---------------------------------------------------------------------------
+  /me:
+    get:
+      tags: [profile]
+      operationId: getMe
+      summary: Current principal
+      responses:
+        '200':
+          description: The signed-in family member.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /children:
+    get:
+      tags: [profile]
+      operationId: listChildren
+      summary: Children accessible to the principal
+      responses:
+        '200':
+          description: Child profiles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [children]
+                properties:
+                  children:
+                    type: array
+                    items: { $ref: '#/components/schemas/Child' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /children/{child}/balances:
+    get:
+      tags: [balances]
+      operationId: getBalances
+      summary: Balances of a child
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: Current balances.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Balances' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------------------
+  # Transactions
+  # ---------------------------------------------------------------------------
+  /children/{child}/transactions:
+    get:
+      tags: [transactions]
+      operationId: listTransactions
+      summary: List a child's transactions (newest first)
+      description: Invalid filter values are ignored silently.
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - name: limit
+          in: query
+          description: Page size 1-200; values outside that range fall back to 50.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: q
+          in: query
+          description: Free-text search.
+          schema: { type: string }
+        - name: from
+          in: query
+          description: Earliest effective date.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Latest effective date.
+          schema: { type: string, format: date }
+        - name: class
+          in: query
+          schema: { $ref: '#/components/schemas/Classification' }
+        - name: type
+          in: query
+          description: Transaction type; repeatable.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/TransactionType' }
+        - name: category
+          in: query
+          schema: { type: string, format: uuid }
+        - name: actor
+          in: query
+          description: User id of the actor.
+          schema: { type: string, format: uuid }
+        - name: account
+          in: query
+          schema: { type: string, format: uuid }
+        - name: goal
+          in: query
+          description: Savings goal id.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: One page of transactions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transactions, has_more]
+                properties:
+                  transactions:
+                    type: array
+                    items: { $ref: '#/components/schemas/Transaction' }
+                  has_more: { type: boolean }
+                  next_offset:
+                    type: integer
+                    description: Present only when `has_more` is true.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /transactions/{id}:
+    get:
+      tags: [transactions]
+      operationId: getTransaction
+      summary: Transaction with related transactions
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Transaction detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transaction, related, refundable]
+                properties:
+                  transaction: { $ref: '#/components/schemas/Transaction' }
+                  related:
+                    type: array
+                    description: Related corrections (refunds, reversal).
+                    items: { $ref: '#/components/schemas/Transaction' }
+                  refundable:
+                    $ref: '#/components/schemas/Money'
+                    description: Amount that can still be refunded.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /transactions/{id}/refunds:
+    post:
+      tags: [transactions]
+      operationId: refundTransaction
+      summary: Refund (part of) an expense
+      description: Uses `amount`, `description` and `idempotency_key` of the entry body; other fields are accepted but ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntryInput' }
+      responses:
+        '201': { $ref: '#/components/responses/TransactionCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /transactions/{id}/reversal:
+    post:
+      tags: [transactions]
+      operationId: reverseTransaction
+      summary: Reverse a transaction with a compensating transaction
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string }
+                idempotency_key: { $ref: '#/components/schemas/IdempotencyKeyField' }
+      responses:
+        '201': { $ref: '#/components/responses/TransactionCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Already reversed (`already_reversed`) or idempotency key conflict.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /children/{child}/purchases:
+    post:
+      tags: [transactions]
+      operationId: createPurchase
+      summary: Record a purchase from the pocket money account (or a savings goal)
+      description: Uses `amount`, `description`, `notes`, `category_id`, `date`, `goal_id` (funding goal, optional); `to_cash` and `type` are ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntryInput' }
+      responses:
+        '201': { $ref: '#/components/responses/TransactionCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /children/{child}/credits:
+    post:
+      tags: [transactions]
+      operationId: createCredit
+      summary: Record a deposit, gift, reward, manual allowance or opening balance
+      description: |
+        `type` selects the operation: `deposit`, `gift`, `reward`, `manual_allowance` or `opening_balance`.
+        `to_cash` credits the cash wallet instead of the pocket money account (only for `gift`, `reward`,
+        `opening_balance`). `category_id` and `goal_id` are ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntryInput' }
+      responses:
+        '201': { $ref: '#/components/responses/TransactionCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500':
+          description: Internal error; currently also returned for an unsupported `type`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  # ---------------------------------------------------------------------------
+  # Cash wallet
+  # ---------------------------------------------------------------------------
+  /children/{child}/cash/expenses:
+    post:
+      tags: [cash]
+      operationId: createCashExpense
+      summary: Record an expense paid with cash
+      description: Uses `amount`, `description`, `notes`, `category_id`, `date`; other entry fields are ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody: { $ref: '#/components/requestBodies/Entry' }
+      responses: &cashResponses
+        '201': { $ref: '#/components/responses/TransactionCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /children/{child}/cash/income:
+    post:
+      tags: [cash]
+      operationId: createCashIncome
+      summary: Record cash income (type `cash_income`)
+      description: Uses `amount`, `description`, `notes`, `category_id`, `date`; other entry fields are ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody: { $ref: '#/components/requestBodies/Entry' }
+      responses: *cashResponses
+  /children/{child}/cash/gifts:
+    post:
+      tags: [cash]
+      operationId: createCashGift
+      summary: Record a cash gift (type `gift` into the cash wallet)
+      description: Uses `amount`, `description`, `notes`, `category_id`, `date`; other entry fields are ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody: { $ref: '#/components/requestBodies/Entry' }
+      responses: *cashResponses
+  /children/{child}/cash/payouts:
+    post:
+      tags: [cash]
+      operationId: createCashPayout
+      summary: Pay out pocket money as cash (transfer pocket → cash)
+      description: Uses `amount`, `description`, `notes`, `category_id`, `date`; other entry fields are ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody: { $ref: '#/components/requestBodies/Entry' }
+      responses: *cashResponses
+  /children/{child}/cash/returns:
+    post:
+      tags: [cash]
+      operationId: createCashReturn
+      summary: Return cash to the pocket money account (transfer cash → pocket)
+      description: Uses `amount`, `description`, `notes`, `category_id`, `date`; other entry fields are ignored.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody: { $ref: '#/components/requestBodies/Entry' }
+      responses: *cashResponses
+  /children/{child}/cash/reconciliations:
+    post:
+      tags: [cash]
+      operationId: reconcileCash
+      summary: Reconcile the cash wallet against a counted amount
+      description: |
+        Posts a `cash_adjustment` for the difference between `counted` and the current cash balance.
+        `expected` must equal the cash balance the client saw (else 422 `balance_changed`).
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                expected: { type: integer, format: int64, description: "Cash balance seen by the client, Rappen." }
+                counted: { type: integer, format: int64, description: "Counted cash, Rappen." }
+                reason: { type: string }
+                idempotency_key: { $ref: '#/components/schemas/IdempotencyKeyField' }
+      responses: *cashResponses
+
+  # ---------------------------------------------------------------------------
+  # Allowance rules
+  # ---------------------------------------------------------------------------
+  /children/{child}/allowance-rules:
+    get:
+      tags: [allowance]
+      operationId: listAllowanceRules
+      summary: Recurring pocket money rules of a child
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: Rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules]
+                properties:
+                  rules:
+                    type: array
+                    items: { $ref: '#/components/schemas/AllowanceRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [allowance]
+      operationId: createAllowanceRule
+      summary: Create a recurring pocket money rule
+      description: No idempotency key.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AllowanceRuleInput' }
+      responses:
+        '201':
+          description: Created rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AllowanceRule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /allowance-rules/{id}/{action}:
+    post:
+      tags: [allowance]
+      operationId: allowanceRuleAction
+      summary: Pause, resume, end or update a rule
+      description: |
+        `update` requires an `AllowanceRuleInput` body; `pause`, `resume` and `end` ignore the body.
+        Unknown actions → 404.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [pause, resume, end, update] }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AllowanceRuleInput' }
+      responses:
+        '200':
+          description: Updated rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AllowanceRule' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------------------
+  # Savings goals
+  # ---------------------------------------------------------------------------
+  /children/{child}/goals:
+    get:
+      tags: [goals]
+      operationId: listGoals
+      summary: Savings goals of a child
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - name: closed
+          in: query
+          description: '`true` includes purchased/archived goals.'
+          schema: { type: string, enum: ['true'] }
+      responses:
+        '200':
+          description: Goals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [goals]
+                properties:
+                  goals:
+                    type: array
+                    items: { $ref: '#/components/schemas/Goal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [goals]
+      operationId: createGoal
+      summary: Create a savings goal
+      description: No idempotency key.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalInput' }
+      responses:
+        '201':
+          description: Created goal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /goals/{id}:
+    get:
+      tags: [goals]
+      operationId: getGoal
+      summary: Savings goal with forecast
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Goal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalWithForecast' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /goals/{id}/{action}:
+    post:
+      tags: [goals]
+      operationId: goalAction
+      summary: Contribute, withdraw, close, pause, resume or configure automatic saving
+      description: |
+        The body may be omitted for `pause` and `resume`.
+        - `contributions` / `withdrawals`: `amount`; idempotency key required; 201 with the transaction.
+        - `close`: `state` (`purchased` or `archived`), `release_remaining` (move any balance back to the pocket
+          money account); idempotency key required; 200 with the goal.
+        - `pause` / `resume`: 200 with the goal.
+        - `auto-rule`: `percent` (true: `value` in basis points 0-10000; false: `value` in Rappen), `value`
+          (0 removes the rule), `allowance_rule_id` (optional restriction); 200 with the goal.
+        Unknown actions → 404.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [contributions, withdrawals, close, pause, resume, auto-rule] }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalActionInput' }
+      responses:
+        '200':
+          description: Updated goal (close, pause, resume, auto-rule).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '201': { $ref: '#/components/responses/TransactionCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------------------
+  # Wishes
+  # ---------------------------------------------------------------------------
+  /children/{child}/wishes:
+    get:
+      tags: [wishes]
+      operationId: listWishes
+      summary: Wish list of a child
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: Wishes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [wishes]
+                properties:
+                  wishes:
+                    type: array
+                    items: { $ref: '#/components/schemas/Wish' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [wishes]
+      operationId: createWish
+      summary: Add a wish
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WishInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------------------
+  # Payment requests
+  # ---------------------------------------------------------------------------
+  /requests:
+    get:
+      tags: [requests]
+      operationId: listRequests
+      summary: Payment requests (open first, newest first, max 100)
+      parameters:
+        - name: child
+          in: query
+          description: Restrict to one child; an invalid id means all accessible children.
+          schema: { type: string, format: uuid }
+        - name: open
+          in: query
+          description: '`true` returns only pending and approved requests.'
+          schema: { type: string, enum: ['true'] }
+      responses:
+        '200':
+          description: Requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requests]
+                properties:
+                  requests:
+                    type: array
+                    items: { $ref: '#/components/schemas/Request' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /children/{child}/requests:
+    post:
+      tags: [requests]
+      operationId: createRequest
+      summary: Create a payment request
+      description: |
+        `goal_id` is required for `goal_purchase` and ignored otherwise; `category_id` is ignored for
+        `cash_payout`. Requests expire after 14 days. No idempotency key.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestInput' }
+      responses:
+        '201':
+          description: Created request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Request' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /requests/{id}:
+    get:
+      tags: [requests]
+      operationId: getRequest
+      summary: Payment request
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Request' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /requests/{id}/{action}:
+    post:
+      tags: [requests]
+      operationId: requestAction
+      summary: Approve, reject, cancel, revise or execute a request
+      description: |
+        - `approve` (parents): reserves the funds; optional `note`.
+        - `reject` (parents): releases any reservation; optional `note`.
+        - `cancel` (child or parent): releases any reservation.
+        - `revise` (parents): `amount` is the new approved amount; the reservation is replaced.
+        - `execute` (parents): `amount` must equal the approved amount (else 422 `amount_mismatch`);
+          posts the ledger transaction. The response is the updated request (see `transaction_id`).
+        The body is optional (empty body allowed). No idempotency key; repeated calls fail with
+        409 `request_transition`. Unknown actions → 404.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [approve, reject, cancel, revise, execute] }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: string }
+                amount: { type: integer, format: int64, description: "Rappen." }
+      responses:
+        '200':
+          description: Updated request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Request' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------------------
+  # Categories, analytics
+  # ---------------------------------------------------------------------------
+  /categories:
+    get:
+      tags: [categories]
+      operationId: listCategories
+      summary: Default and family categories (including archived)
+      responses:
+        '200':
+          description: Categories.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [categories]
+                properties:
+                  categories:
+                    type: array
+                    items: { $ref: '#/components/schemas/Category' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /children/{child}/analytics:
+    get:
+      tags: [analytics]
+      operationId: getAnalytics
+      summary: Income, expenses and wealth development of a child for a period
+      description: Unknown `period` values (and `custom` with an invalid range) fall back to `month`. Periods end today (Europe/Zurich).
+      parameters:
+        - $ref: '#/components/parameters/ChildId'
+        - name: period
+          in: query
+          schema: { type: string, enum: [week, month, prev_month, year, all, custom], default: month }
+        - name: from
+          in: query
+          description: Start date, only for `custom`.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: End date, only for `custom`.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Analytics report.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Analytics' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------------------
+  # Notifications, devices, push
+  # ---------------------------------------------------------------------------
+  /notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: In-app notifications of the principal (latest 50)
+      responses:
+        '200':
+          description: Notifications.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications]
+                properties:
+                  notifications:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /notifications/read:
+    post:
+      tags: [notifications]
+      operationId: markNotificationsRead
+      summary: Mark one or all notifications as read
+      description: With a valid `id` marks that notification; with an empty body, no `id` or an unparsable `id` marks all.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                id: { type: string, format: uuid }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Devices of the principal (and, for parents, of assigned children)
+      responses:
+        '200':
+          description: Devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices:
+                    type: array
+                    items: { $ref: '#/components/schemas/Device' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /devices/{id}/revoke:
+    post:
+      tags: [devices]
+      operationId: revokeDevice
+      summary: Revoke a device (passkey or device key)
+      description: No request body is read. The current device cannot be revoked (422 `current_device`).
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /push/key:
+    get:
+      tags: [push]
+      operationId: getPushKey
+      summary: VAPID public key for Web Push subscriptions
+      responses:
+        '200':
+          description: Public key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [public_key]
+                properties:
+                  public_key: { type: string, description: "VAPID public key (base64url)." }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /push/subscriptions:
+    post:
+      tags: [push]
+      operationId: subscribePush
+      summary: Register a Web Push subscription
+      description: Body is a browser `PushSubscription.toJSON()`. The endpoint must be an https URL of an allowed push service (else 422 `push_invalid`).
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushSubscriptionInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [push]
+      operationId: unsubscribePush
+      summary: Remove a Web Push subscription
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                endpoint: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  # ---------------------------------------------------------------------------
+  # Exports
+  # ---------------------------------------------------------------------------
+  /exports/transactions.csv:
+    get:
+      tags: [exports]
+      operationId: exportTransactionsCSV
+      summary: CSV export of transactions
+      description: Sent as attachment `sackgeld-YYYY-MM-DD.csv`. Errors during streaming truncate the body (status stays 200).
+      parameters:
+        - name: child
+          in: query
+          description: Restrict to one child (404 if not accessible); omitted or invalid means all accessible children.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: CSV file.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /exports/family.json:
+    get:
+      tags: [exports]
+      operationId: exportFamilyJSON
+      summary: Full JSON export of the family (parents only)
+      description: Sent as attachment `sackgeld-YYYY-MM-DD.json`. Errors during streaming truncate the body (status stays 200).
+      responses:
+        '200':
+          description: JSON document produced by `internal/exports`.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: __Host-sg_session
+      description: Session cookie (HttpOnly, SameSite=Lax). Named `sg_session` without the `__Host-` prefix when not served over HTTPS.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Per-session CSRF token, required on unsafe methods when a session is present. Missing/invalid → 403 `forbidden`.
+
+  parameters:
+    ChildId:
+      name: child
+      in: path
+      required: true
+      description: Child user id. Inaccessible or malformed → 404.
+      schema: { type: string, format: uuid }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Required unless `idempotency_key` is set in the body. 1-100 characters; takes precedence over the body field.
+      schema: { type: string, minLength: 1, maxLength: 100 }
+
+  requestBodies:
+    Entry:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EntryInput' }
+
+  responses:
+    TransactionCreated:
+      description: Transaction committed (or the original one for a repeated idempotency key).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [transaction]
+            properties:
+              transaction: { $ref: '#/components/schemas/Transaction' }
+    Ok:
+      description: Success.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: { type: boolean, const: true }
+    BadRequest:
+      description: Malformed request (`invalid_json`, `idempotency_key_required`, or a ceremony error such as `invalid_credential`, `ceremony`, `invitation_invalid`, `registration_failed`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: No valid session (`unauthenticated`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Not permitted for this role, or CSRF/Origin check failed (`forbidden`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Object does not exist or is not visible to the principal (`not_found`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Idempotency key reused for a different command (`duplicate_submission`), invalid state transition (`request_transition`) or already reversed (`already_reversed`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unprocessable:
+      description: Domain rule violated, e.g. `insufficient_funds`, `funds_reserved`, `amount_invalid`, `amount_positive`, `amount_range`, `description_required`, `future_date`, `goal_closed`. See `ErrorCode`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: "Rate limit exceeded (`rate_limited`); `Retry-After: 60`."
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: Unexpected server error (`internal`); details are logged, never exposed.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message: { type: string, description: "Localized message." }
+    ErrorCode:
+      description: Stable error code.
+      type: string
+      enum:
+        # transport / framework
+        - invalid_json
+        - idempotency_key_required
+        - unauthenticated
+        - forbidden
+        - not_found
+        - rate_limited
+        - internal
+        - invalid_credential
+        - registration_failed
+        - auth_failed
+        # domain (internal/web/forms.go errKeys)
+        - insufficient_funds
+        - invalid_type
+        - invalid_id
+        - funds_reserved
+        - invalid_accounts
+        - duplicate_submission
+        - already_reversed
+        - not_reversible
+        - refund_exceeds
+        - not_refundable
+        - description_required
+        - future_date
+        - amount_invalid
+        - amount_positive
+        - amount_range
+        - no_difference
+        - reason_required
+        - balance_changed
+        - invalid_funding
+        - not_correctable
+        - goal_invalid
+        - goal_closed
+        - goal_has_balance
+        - goal_has_reservation
+        - invalid_link
+        - request_transition
+        - amount_mismatch
+        - request_invalid
+        - allowance_invalid
+        - allowance_backlog
+        - allowance_ended
+        - schedule_invalid
+        - category_invalid
+        - name_invalid
+        - last_parent
+        - self
+        - confirmation
+        - invitation_invalid
+        - recovery_invalid
+        - current_device
+        - ceremony
+        - file_too_large
+        - file_unsupported
+        - quota
+        - push_invalid
+
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, format: int64, description: "Minor units (Rappen)." }
+        currency: { type: string, const: CHF }
+
+    Date:
+      type: string
+      format: date
+
+    IdempotencyKeyField:
+      type: string
+      maxLength: 100
+      description: Alternative to the `Idempotency-Key` header.
+
+    # --- Auth -----------------------------------------------------------------
+    RegistrationPurpose:
+      type: string
+      enum: [setup, parent, device, add]
+      description: '`setup` new family (setup invitation), `parent` invited parent, `device` invited child device, `add` signed-in user adds a passkey.'
+    RegisterBeginInput:
+      type: object
+      properties:
+        purpose: { $ref: '#/components/schemas/RegistrationPurpose' }
+        invitation: { type: string, description: "Invitation token (setup, parent, device)." }
+        family_name: { type: string, description: "Only for `setup`." }
+        display_name: { type: string }
+        locale: { type: string, description: 'Normalized to a supported locale (`de-CH`, `en`).' }
+        device_name: { type: string }
+    WebAuthnOptions:
+      type: object
+      description: WebAuthn options as produced by go-webauthn, to be passed to `navigator.credentials.create/get`.
+      required: [publicKey]
+      properties:
+        publicKey: { type: object }
+        mediation: { type: string }
+
+    # --- Profile --------------------------------------------------------------
+    Me:
+      type: object
+      required: [id, family_id, role, display_name, locale, theme, children, csrf_token]
+      properties:
+        csrf_token:
+          type: string
+          description: Send as `X-CSRF-Token` header on state-changing requests of this session.
+        id: { type: string, format: uuid }
+        family_id: { type: string, format: uuid }
+        role: { type: string, enum: [parent, child] }
+        display_name: { type: string }
+        locale: { type: string }
+        theme: { type: string, enum: [system, light, dark] }
+        children:
+          type: array
+          description: Ids of children the principal may access (assigned children; the child itself for children).
+          items: { type: string, format: uuid }
+    Child:
+      type: object
+      required: [id, display_name, avatar, status]
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        avatar: { type: string, maxLength: 32 }
+        status: { type: string, enum: [active, deactivated] }
+
+    Balances:
+      type: object
+      required: [pocket, pocket_reserved, cash, savings, savings_reserved, total, free, free_pocket]
+      properties:
+        pocket: { $ref: '#/components/schemas/Money' }
+        pocket_reserved: { $ref: '#/components/schemas/Money' }
+        cash: { $ref: '#/components/schemas/Money' }
+        savings: { $ref: '#/components/schemas/Money' }
+        savings_reserved: { $ref: '#/components/schemas/Money' }
+        total:
+          $ref: '#/components/schemas/Money'
+          description: pocket + cash + savings.
+        free:
+          $ref: '#/components/schemas/Money'
+          description: Total minus reserved amounts.
+        free_pocket:
+          $ref: '#/components/schemas/Money'
+          description: Pocket minus pocket reservations.
+
+    # --- Ledger ---------------------------------------------------------------
+    TransactionType:
+      type: string
+      enum: [allowance, manual_allowance, deposit, gift, reward, cash_income, opening_balance, cash_payout,
+             cash_return, savings_contribution, savings_withdrawal, purchase, cash_expense,
+             savings_goal_purchase, refund, reversal, cash_adjustment]
+    Classification:
+      type: string
+      enum: [income, expense, transfer, adjustment]
+    AccountKind:
+      type: string
+      enum: [pocket, cash, savings, external, adjustment]
+    Transaction:
+      type: object
+      description: Immutable ledger transaction (two balanced postings).
+      required: [id, child_id, type, classification, amount, wealth_effect, effective_date, created_at,
+                 description, from_account, to_account, from_kind, to_kind, origin, entered_by_child]
+      properties:
+        id: { type: string, format: uuid }
+        child_id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        classification: { $ref: '#/components/schemas/Classification' }
+        amount:
+          $ref: '#/components/schemas/Money'
+          description: Positive amount moved from source to destination.
+        wealth_effect:
+          $ref: '#/components/schemas/Money'
+          description: Signed effect on the child's total wealth (0 for internal transfers).
+        effective_date: { $ref: '#/components/schemas/Date' }
+        created_at: { type: string, format: date-time }
+        description: "{ type: string }"
+        notes: { type: string, description: "Omitted when empty." }
+        category_id: { type: string, format: uuid, description: "Omitted when none." }
+        from_account: { type: string, format: uuid }
+        to_account: { type: string, format: uuid }
+        from_kind: { $ref: '#/components/schemas/AccountKind' }
+        to_kind: { $ref: '#/components/schemas/AccountKind' }
+        actor: { type: string, description: "Display name of the acting user; omitted for system transactions." }
+        origin: { type: string, enum: [user, system] }
+        entered_by_child: { type: boolean }
+        savings_goal_id: { type: string, format: uuid, description: "Omitted when none." }
+        request_id: { type: string, format: uuid, description: "Omitted when none." }
+        original_id: { type: string, format: uuid, description: "Original transaction of a reversal/refund; omitted when none." }
+    EntryInput:
+      type: object
+      additionalProperties: false
+      description: Shared body of cash, purchase, credit and refund commands. Which fields are used depends on the endpoint.
+      properties:
+        amount: { type: integer, format: int64, description: 'Rappen, > 0 and ≤ 100''000''000.' }
+        description: "{ type: string }"
+        notes: { type: string }
+        category_id: { type: string, format: uuid }
+        date:
+          type: string
+          format: date
+          description: Effective date; empty/invalid means today. Must not be in the future.
+        goal_id: { type: string, format: uuid, description: "Funding savings goal (purchases only)." }
+        to_cash: { type: boolean, description: "Credit the cash wallet (credits only)." }
+        type:
+          type: string
+          enum: [deposit, gift, reward, manual_allowance, opening_balance]
+          description: Credits only.
+        idempotency_key: { $ref: '#/components/schemas/IdempotencyKeyField' }
+
+    # --- Allowance ------------------------------------------------------------
+    Recurrence:
+      type: string
+      enum: [weekly, biweekly, monthly]
+    AllowanceRuleInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        amount: { type: integer, format: int64, description: "Rappen per occurrence." }
+        recurrence: { $ref: '#/components/schemas/Recurrence' }
+        weekday: { type: integer, minimum: 0, maximum: 6, description: '0 = Sunday … 6 = Saturday (weekly, biweekly).' }
+        day_of_month: { type: integer, description: "Monthly rules." }
+        start_date: { $ref: '#/components/schemas/Date' }
+        end_date:
+          type: string
+          format: date
+          description: Optional; empty/invalid means no end.
+        owner_id: { type: string, format: uuid, description: "Parent responsible for the rule." }
+    AllowanceRule:
+      type: object
+      required: [id, child_id, owner_id, owner, name, amount, recurrence, start_date, timezone, paused, ended, version]
+      properties:
+        id: { type: string, format: uuid }
+        child_id: { type: string, format: uuid }
+        owner_id: { type: string, description: "Parent user id; empty string when none." }
+        owner: { type: string }
+        name: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        recurrence: { $ref: '#/components/schemas/Recurrence' }
+        weekday: { type: integer, minimum: 0, maximum: 6, description: "Present for weekly/biweekly rules." }
+        day_of_month: { type: integer, description: "Present for monthly rules." }
+        start_date: { $ref: '#/components/schemas/Date' }
+        end_date: { $ref: '#/components/schemas/Date' }
+        next_date: { $ref: '#/components/schemas/Date' }
+        timezone: { type: string }
+        paused: { type: boolean }
+        ended: { type: boolean }
+        version: { type: integer }
+
+    # --- Savings --------------------------------------------------------------
+    GoalState:
+      type: string
+      enum: [active, paused, achieved, purchased, archived]
+    GoalInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        description: "{ type: string }"
+        target: { type: integer, format: int64, description: "Target amount, Rappen." }
+        target_date:
+          type: string
+          format: date
+          description: Optional; empty/invalid means none.
+        icon: { type: string }
+        priority: { type: integer }
+    Goal:
+      type: object
+      required: [id, child_id, name, description, target, saved, reserved, remaining, icon, priority, state, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        child_id: { type: string, format: uuid }
+        name: { type: string }
+        description: "{ type: string }"
+        target: { $ref: '#/components/schemas/Money' }
+        saved: { $ref: '#/components/schemas/Money' }
+        reserved:
+          $ref: '#/components/schemas/Money'
+          description: Reserved by approved goal-purchase requests.
+        remaining:
+          $ref: '#/components/schemas/Money'
+          description: max(target - saved, 0).
+        icon: { type: string }
+        priority: { type: integer }
+        state: { $ref: '#/components/schemas/GoalState' }
+        created_at: { type: string, format: date-time }
+        target_date: { $ref: '#/components/schemas/Date' }
+    GoalWithForecast:
+      allOf:
+        - $ref: '#/components/schemas/Goal'
+        - type: object
+          required: [forecast]
+          properties:
+            forecast: { $ref: '#/components/schemas/Forecast' }
+    Forecast:
+      type: object
+      required: [percent, weekly_rate, basis, weeks]
+      properties:
+        percent: { type: integer, minimum: 0, maximum: 100, description: "Progress in whole percent (rounded down)." }
+        weekly_rate: { $ref: '#/components/schemas/Money' }
+        basis: { type: string, enum: [planned, history, none] }
+        weeks: { type: integer, description: "Estimated remaining weeks (rounded up); -1 when unknown." }
+    GoalActionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        amount: { type: integer, format: int64, description: "Rappen (contributions, withdrawals)." }
+        state: { type: string, enum: [purchased, archived], description: "close." }
+        release_remaining: { type: boolean, description: "close." }
+        percent: { type: boolean, description: "auto-rule." }
+        value: { type: integer, format: int64, description: "auto-rule." }
+        allowance_rule_id: { type: string, format: uuid, description: "auto-rule." }
+        idempotency_key: { $ref: '#/components/schemas/IdempotencyKeyField' }
+    WishInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        price: { type: [integer, 'null'], format: int64, description: "Rappen; optional." }
+        description: "{ type: string }"
+        link: { type: string, description: "Stored only, never fetched by the server." }
+        priority: { type: integer }
+        icon: { type: string }
+    Wish:
+      type: object
+      required: [id, name, description, link, priority, icon]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: "{ type: string }"
+        link: { type: string }
+        priority: { type: integer }
+        icon: { type: string }
+        price:
+          $ref: '#/components/schemas/Money'
+          description: Omitted when no price is set.
+
+    # --- Requests -------------------------------------------------------------
+    RequestKind:
+      type: string
+      enum: [cash_payout, purchase, goal_purchase]
+    RequestStatus:
+      type: string
+      enum: [pending, approved, rejected, cancelled, executed, expired]
+    RequestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind: { $ref: '#/components/schemas/RequestKind' }
+        amount: { type: integer, format: int64, description: "Rappen." }
+        description: "{ type: string }"
+        notes: { type: string }
+        category_id: { type: string, format: uuid }
+        goal_id: { type: string, format: uuid }
+    Request:
+      type: object
+      required: [id, child_id, kind, amount, description, notes, status, created_at, expires_at, decided_by,
+                 decision_note, savings_goal_id, category_id, transaction_id]
+      properties:
+        id: { type: string, format: uuid }
+        child_id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/RequestKind' }
+        amount: { $ref: '#/components/schemas/Money' }
+        description: "{ type: string }"
+        notes: { type: string }
+        status: { $ref: '#/components/schemas/RequestStatus' }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        decided_by: { type: string, description: "Display name of the deciding parent; empty when undecided." }
+        decision_note: { type: string }
+        savings_goal_id: { type: string, description: "UUID or empty string." }
+        category_id: { type: string, description: "UUID or empty string." }
+        transaction_id: { type: string, description: "UUID of the executed transaction or empty string." }
+
+    # --- Categories, analytics -----------------------------------------------
+    Category:
+      type: object
+      required: [id, key, name, icon, archived]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, description: "Built-in key; empty for family categories." }
+        name: { type: string, description: "Localized label." }
+        icon: { type: string }
+        archived: { type: boolean }
+    Analytics:
+      type: object
+      required: [period, income, expenses, adjustments, net, saved_net, savings_ratio_percent, opening_wealth,
+                 closing_wealth, expenses_by_category, income_by_source, series]
+      properties:
+        period:
+          type: object
+          required: [key, from, to]
+          properties:
+            key: { type: string, enum: [week, month, prev_month, year, all, custom] }
+            from: { $ref: '#/components/schemas/Date' }
+            to: { $ref: '#/components/schemas/Date' }
+        income: { $ref: '#/components/schemas/Money' }
+        expenses: { $ref: '#/components/schemas/Money' }
+        adjustments: { $ref: '#/components/schemas/Money' }
+        net: { $ref: '#/components/schemas/Money' }
+        saved_net:
+          $ref: '#/components/schemas/Money'
+          description: Net amount moved into savings pots (transfers).
+        savings_ratio_percent: { type: integer, description: "Percent of income; 0 without income." }
+        opening_wealth: { $ref: '#/components/schemas/Money' }
+        closing_wealth: { $ref: '#/components/schemas/Money' }
+        expenses_by_category:
+          type: array
+          items:
+            type: object
+            required: [category_id, key, name, amount]
+            properties:
+              category_id: { type: string, description: "UUID or empty string (uncategorized)." }
+              key: { type: string }
+              name: { type: string }
+              amount: { $ref: '#/components/schemas/Money' }
+        income_by_source:
+          type: array
+          items:
+            type: object
+            required: [type, amount]
+            properties:
+              type: { type: string, description: "Transaction type key." }
+              amount: { $ref: '#/components/schemas/Money' }
+        series:
+          type: array
+          items:
+            type: object
+            required: [date, wealth, saved]
+            properties:
+              date: { $ref: '#/components/schemas/Date' }
+              wealth: { $ref: '#/components/schemas/Money' }
+              saved: { $ref: '#/components/schemas/Money' }
+
+    # --- Notifications, devices, push ----------------------------------------
+    Notification:
+      type: object
+      required: [id, kind, text, link, created_at, read]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        text: { type: string, description: "Localized text." }
+        link: { type: string, description: "Relative in-app link." }
+        created_at: { type: string, format: date-time }
+        read: { type: boolean }
+    Device:
+      type: object
+      required: [id, user_id, user, name, kind, created_at, revoked, current]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        user: { type: string, description: "Display name of the device owner." }
+        name: { type: string }
+        kind: { type: string, enum: [passkey, device_key] }
+        created_at: { type: string, format: date-time }
+        revoked: { type: boolean }
+        current: { type: boolean, description: "True for the device of this session." }
+    PushSubscriptionInput:
+      type: object
+      additionalProperties: false
+      required: [endpoint, keys]
+      properties:
+        endpoint: { type: string, format: uri }
+        keys:
+          type: object
+          additionalProperties: false
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string }
+            auth: { type: string }
+        expirationTime:
+          description: Accepted and ignored.

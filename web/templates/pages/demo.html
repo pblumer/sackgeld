@@ -1,0 +1,13 @@
+{{define "content"}}
+<section class="card narrow">
+  <h1>{{.T "demo.title"}}</h1>
+  <p class="alert">{{template "icon" "info"}} {{.T "demo.intro"}}</p>
+  {{if .Data.Users}}
+  <ul class="menu" role="list">
+    {{range .Data.Users}}
+    <li><form method="post" action="/demo/{{uuid .ID}}"><button class="menu-item">{{template "avatar" .Avatar}}<span>{{.DisplayName}} <span class="muted">· {{$.T (print "role." .Role)}}</span></span>{{template "icon" "chevron"}}</button></form></li>
+    {{end}}
+  </ul>
+  {{else}}<p class="empty">{{.T "demo.empty"}}</p>{{end}}
+</section>
+{{end}}
