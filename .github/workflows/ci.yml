@@ -76,6 +76,8 @@ jobs:
           SACKGELD_ENV: development
           SACKGELD_BASE_URL: http://localhost:8080
           SACKGELD_DATABASE_URL: postgres://sackgeld:sackgeld@localhost:5432/sackgeld_restore?sslmode=disable
+          # Use the server's own client tools so pg_dump matches the server version.
+          PG_EXEC: docker exec -i ${{ job.services.postgres.id }}
         run: scripts/backup-roundtrip.sh
 
   e2e:
