@@ -1,0 +1,29 @@
+{{define "content"}}{{$base := .ChildBase}}{{$op := .Data.Op}}{{$b := .Data.B}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.TitleText}}</h1></div>
+<p class="lead">{{.T (print "cash." $op "_explain")}}</p>
+<p class="small muted">{{if or (eq $op "payout")}}{{.T "balance.free_pocket" "amount" (.M $b.FreePocket)}}{{else}}{{.T "balance.cash_now" "amount" (.M $b.Cash)}}{{end}}</p>
+<form method="post" class="form" enctype="multipart/form-data">
+  {{template "csrf" .}}{{template "idem" .}}
+  {{template "formerror" .}}
+  {{template "money" (dict "P" . "Name" "amount" "Label" "common.amount" "Required" true "Autofocus" true)}}
+  {{if .Data.Def.Category}}
+  <fieldset class="field">
+    <legend>{{.T "common.category"}}</legend>
+    <div class="cat-grid">
+      {{range .Data.Cats}}<label class="cat-option"><input type="radio" name="category" value="{{uuid .ID}}" {{if eq ($.V "category") (uuid .ID)}}checked{{end}}>{{template "icon" .Icon}}<span>{{$.Cat .}}</span></label>{{end}}
+    </div>
+  </fieldset>
+  {{end}}
+  {{if eq $op "income"}}
+  <div class="field check"><label><input type="checkbox" name="gift" value="1" {{if eq (.V "gift") "1"}}checked{{end}}> {{.T "cash.is_gift"}}</label></div>
+  {{end}}
+  {{template "text" (dict "P" . "Name" "description" "Label" "common.description" "Optional" true)}}
+  <details class="more-fields"><summary>{{.T "common.more_options"}}</summary>
+    {{template "date" (dict "P" . "Name" "date" "Label" "common.date" "Max" (.Today.Format "2006-01-02"))}}
+    {{template "textarea" (dict "P" . "Name" "notes" "Label" "common.notes")}}
+    {{if eq $op "expense"}}<div class="field"><label for="f-receipt">{{template "icon" "camera"}} {{.T "tx.receipt"}} <span class="optional">({{.T "common.optional"}})</span></label>
+      <input id="f-receipt" name="receipt" type="file" accept="image/jpeg,image/png" capture="environment"></div>{{end}}
+  </details>
+  <button class="btn btn-primary btn-block" data-once>{{template "icon" "check"}} {{.T "common.save"}}</button>
+</form>
+{{end}}

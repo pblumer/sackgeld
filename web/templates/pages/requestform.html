@@ -1,0 +1,20 @@
+{{define "content"}}{{$base := .ChildBase}}{{$b := .Data.B}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "requests.new"}}</h1></div>
+<p class="lead">{{.T "requests.new_intro"}}</p>
+<form method="post" class="form">
+  {{template "csrf" .}}{{template "formerror" .}}
+  <fieldset class="field"><legend>{{.T "requests.kind"}}</legend>
+    {{range .Data.Kinds}}<label class="radio"><input type="radio" name="kind" value="{{.}}" {{if eq ($.V "kind") (str .)}}checked{{end}}> {{$.T (print "requestkind." .)}}<br><span class="small muted">{{$.T (print "requestkind." . "_hint")}}</span></label>{{end}}
+  </fieldset>
+  {{template "money" (dict "P" . "Name" "amount" "Label" "common.amount" "Required" true)}}
+  <p class="small muted">{{.T "balance.free_pocket" "amount" (.M $b.FreePocket)}}</p>
+  {{template "text" (dict "P" . "Name" "description" "Label" "requests.what" "Optional" true)}}
+  {{if .Data.Goals}}<div class="field"><label for="f-goal">{{.T "requests.goal"}}</label><select id="f-goal" name="goal"><option value="">—</option>
+    {{range .Data.Goals}}<option value="{{uuid .ID}}" {{if eq ($.V "goal") (uuid .ID)}}selected{{end}}>{{.Name}} ({{$.M .Saved}})</option>{{end}}</select>
+    <p class="hint">{{.T "requests.goal_hint"}}</p></div>{{end}}
+  <div class="field"><label for="f-cat">{{.T "common.category"}} <span class="optional">({{.T "common.optional"}})</span></label><select id="f-cat" name="category"><option value="">—</option>
+    {{range .Data.Cats}}<option value="{{uuid .ID}}" {{if eq ($.V "category") (uuid .ID)}}selected{{end}}>{{$.Cat .}}</option>{{end}}</select></div>
+  {{template "textarea" (dict "P" . "Name" "notes" "Label" "requests.message")}}
+  <button class="btn btn-primary btn-block" data-once>{{template "icon" "send"}} {{.T "requests.send"}}</button>
+</form>
+{{end}}

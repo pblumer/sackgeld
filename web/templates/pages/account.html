@@ -1,0 +1,20 @@
+{{define "content"}}{{$b := .Data.B}}{{$base := .ChildBase}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T (print "account." .Data.Kind)}}</h1></div>
+<section class="balance-card small-card">
+  {{if eq .Data.Kind "pocket"}}
+  <p class="balance-label">{{.T "account.pocket"}}</p><p class="balance-total">{{.M $b.Pocket}}</p>
+  <p class="balance-free">{{.T "account.pocket_explain"}}{{if $b.PocketReserved}} · {{.T "balance.reserved" "amount" (.M $b.PocketReserved)}}{{end}}</p>
+  {{else}}
+  <p class="balance-label">{{.T "account.cash"}}</p><p class="balance-total">{{.M $b.Cash}}</p>
+  <p class="balance-free">{{.T "account.cash_explain"}}</p>
+  <a class="btn btn-small" href="{{$base}}/count">{{template "icon" "coins"}} {{.T "action.count"}}</a>
+  {{end}}
+</section>
+<div id="txs">{{template "txpage" .}}</div>
+{{end}}
+{{define "fragment"}}{{template "txpage" .}}{{end}}
+{{define "txpage"}}
+{{$p := .}}
+{{if .Data.Txs}}<ul class="txlist" role="list">{{range .Data.Txs}}{{template "txrow" (dict "P" $p "T" .)}}{{end}}</ul>{{else}}<p class="empty">{{.T "history.empty"}}</p>{{end}}
+{{if .Data.More}}<a class="btn btn-block more" href="?offset={{.Data.NextOffset}}" hx-get="?offset={{.Data.NextOffset}}" hx-target="this" hx-swap="outerHTML">{{.T "history.more"}}</a>{{end}}
+{{end}}

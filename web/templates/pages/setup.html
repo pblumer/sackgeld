@@ -1,0 +1,26 @@
+{{define "content"}}
+<section class="card narrow">
+{{if .Data.Invalid}}
+  <h1>{{.T "setup.invalid_title"}}</h1>
+  <p>{{.T "setup.invalid"}}</p>
+  <a class="btn" href="/welcome">{{.T "common.back"}}</a>
+{{else}}
+  <h1>{{.T "setup.title"}}</h1>
+  <p>{{.T "setup.intro"}}</p>
+  <form data-webauthn-register data-purpose="setup" data-invitation="{{.Data.Token}}" novalidate>
+    <div class="field"><label for="f-family">{{.T "setup.family_name"}}</label>
+      <input id="f-family" name="family_name" maxlength="80" required autocomplete="off" placeholder="{{.T "setup.family_placeholder"}}"></div>
+    <div class="field"><label for="f-name">{{.T "setup.your_name"}}</label>
+      <input id="f-name" name="display_name" maxlength="40" required autocomplete="nickname"></div>
+    <div class="field"><label for="f-device">{{.T "join.device_name"}}</label>
+      <input id="f-device" name="device_name" maxlength="40" autocomplete="off" placeholder="{{.T "join.device_placeholder"}}"></div>
+    <input type="hidden" name="locale" value="{{.Locale}}">
+    <div class="alert alert-error" role="alert" data-webauthn-error hidden></div>
+    <button class="btn btn-primary btn-block">{{template "icon" "key"}} {{.T "setup.create"}}</button>
+    <p class="hint">{{.T "setup.passkey_hint"}}</p>
+  </form>
+  <noscript><p class="alert">{{.T "common.js_required"}}</p></noscript>
+{{end}}
+</section>
+{{template "codesdialog" .}}
+{{end}}

@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="pagehead"><a class="back" href="/settings" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "audit.title"}}</h1></div>
+<p class="small muted">{{.T "audit.intro"}}</p>
+{{if .Data.Entries}}
+<div class="table-wrap"><table class="table">
+  <thead><tr><th scope="col">{{.T "audit.when"}}</th><th scope="col">{{.T "audit.who"}}</th><th scope="col">{{.T "audit.what"}}</th><th scope="col">{{.T "audit.outcome"}}</th></tr></thead>
+  <tbody>{{range .Data.Entries}}<tr><td>{{$.DT .At}}</td><td>{{if .Actor}}{{.Actor}}{{else}}{{$.T "tx.origin_system"}}{{end}}</td><td><code>{{.Action}}</code></td><td>{{.Outcome}}</td></tr>{{end}}</tbody>
+</table></div>
+{{else}}<p class="empty">{{.T "audit.empty"}}</p>{{end}}
+{{end}}

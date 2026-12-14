@@ -1,0 +1,12 @@
+{{define "codesdialog"}}
+<section class="card narrow" id="recovery-codes" hidden tabindex="-1" aria-labelledby="codes-title">
+  <h2 id="codes-title">{{.T "recovery.title"}}</h2>
+  <p>{{.T "recovery.intro"}}</p>
+  <ol class="codes" data-codes></ol>
+  <p class="alert">{{template "icon" "warning"}} {{.T "recovery.warning"}}</p>
+  <div class="stack">
+    <button type="button" class="btn" data-copy-codes>{{.T "recovery.copy"}}</button>
+    <a class="btn btn-primary btn-block" data-continue href="/">{{.T "recovery.saved_continue"}}</a>
+  </div>
+</section>
+{{end}}

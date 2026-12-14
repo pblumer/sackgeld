@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="pagehead"><a class="back" href="{{if .Child}}{{.ChildBase}}/profile{{else}}/settings{{end}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.TitleText}}</h1></div>
+<section class="card center">
+  {{with .Data.ForChild}}<p class="lead">{{$.T "connect.for" "name" .}}</p>{{end}}
+  <p>{{.T .Data.Hint}}</p>
+  <div class="qr-box">{{.Data.QR}}</div>
+  <p class="small">{{.T "invite.or_link"}}</p>
+  <div class="copy-row"><input readonly value="{{.Data.Link}}" id="invite-link" aria-label="{{.T "invite.link"}}"><button type="button" class="btn btn-small" data-copy="#invite-link">{{.T "common.copy"}}</button></div>
+  <p class="alert">{{template "icon" "clock"}} {{.T "join.expires" "time" (.DT .Data.Inv.ExpiresAt)}} · {{.T "invite.single_use"}}</p>
+  <p class="small muted">{{.T "invite.secret_hint"}}</p>
+</section>
+{{end}}

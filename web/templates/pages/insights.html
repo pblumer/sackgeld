@@ -1,0 +1,44 @@
+{{define "content"}}{{$base := .ChildBase}}{{$r := .Data.R}}{{$s := $r.Summary}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "insights.title"}}</h1></div>
+<nav class="period-tabs" aria-label="{{.T "insights.period"}}">
+  {{range list "week" "month" "prev_month" "year" "all"}}<a href="?period={{.}}" {{if eq $r.Period.Key .}}aria-current="page"{{end}}>{{$.T (print "period." .)}}</a>{{end}}
+</nav>
+<details class="filters" {{if eq $r.Period.Key "custom"}}open{{end}}><summary>{{.T "period.custom"}}</summary>
+  <form method="get" class="row"><input type="hidden" name="period" value="custom">
+    <div class="field"><label for="f-from">{{.T "common.from"}}</label><input id="f-from" type="date" name="from" value="{{$r.Period.From.Format "2006-01-02"}}"></div>
+    <div class="field"><label for="f-to">{{.T "common.to"}}</label><input id="f-to" type="date" name="to" value="{{$r.Period.To.Format "2006-01-02"}}"></div>
+    <button class="btn">{{.T "history.apply"}}</button></form>
+</details>
+<p class="muted small">{{.D $r.Period.From}} – {{.D $r.Period.To}}</p>
+<section class="stat-grid" aria-label="{{.T "insights.summary"}}">
+  <div class="stat"><span class="stat-label">{{.T "insights.income"}}</span><span class="stat-value amount-in">{{.M $s.Income}}</span></div>
+  <div class="stat"><span class="stat-label">{{.T "insights.expenses"}}</span><span class="stat-value amount-out">{{.M $s.Expenses}}</span></div>
+  <div class="stat"><span class="stat-label">{{.T "insights.saved"}}</span><span class="stat-value">{{.MS $s.SavedNet}}</span></div>
+  <div class="stat"><span class="stat-label">{{.T "insights.net"}}</span><span class="stat-value">{{.MS $s.Net}}</span></div>
+</section>
+{{if $s.Adjustments}}<p class="small muted">{{.T "insights.adjustments" "amount" (.MS $s.Adjustments)}}</p>{{end}}
+<p class="small">{{.T "insights.wealth_change" "from" (.M $s.OpeningWealth) "to" (.M $s.ClosingWealth)}}</p>
+{{if $s.Income}}<p class="small">{{.T "insights.savings_ratio" "percent" $s.SavingsRatio}}</p>{{end}}
+
+{{with .Data.Chart.SVG}}
+<section class="card chart-card"><h2 class="h3">{{$.T "insights.chart_balance"}}</h2>{{.}}
+  <p class="chart-legend"><span class="legend-wealth">{{$.T "balance.total"}}</span> <span class="legend-saved">{{$.T "account.savings"}}</span></p>
+  <p class="small muted">{{$.Data.Chart.Summary}}</p></section>
+{{end}}
+{{with .Data.Bars.SVG}}<section class="card chart-card"><h2 class="h3">{{$.T "insights.chart_spending"}}</h2>{{.}}</section>{{end}}
+
+<section class="card"><h2 class="h3">{{.T "insights.by_category"}}</h2>
+{{if .Data.Donut}}
+<table class="bars-table"><caption class="visually-hidden">{{.T "insights.by_category"}}</caption>
+  <thead class="visually-hidden"><tr><th scope="col">{{.T "common.category"}}</th><th scope="col">{{.T "common.amount"}}</th><th scope="col">%</th></tr></thead>
+  <tbody>{{range .Data.Donut}}<tr><th scope="row">{{template "icon" (or .Slice.Icon "tag")}} {{if .Slice.Name}}{{.Slice.Name}}{{else if .Slice.Key}}{{$.T (print "category." .Slice.Key)}}{{else}}{{$.T "insights.uncategorized"}}{{end}}</th>
+    <td>{{$.M .Slice.Amount}}</td><td><progress max="100" value="{{.Percent}}" aria-label="{{.Percent}}%"></progress></td></tr>{{end}}</tbody>
+</table>
+{{else}}<p class="empty">{{.T "insights.no_expenses"}}</p>{{end}}
+</section>
+{{if $r.Sources}}
+<section class="card"><h2 class="h3">{{.T "insights.by_source"}}</h2>
+<dl class="kv">{{range $r.Sources}}<div><dt>{{$.T (print "txtype." .Key)}}</dt><dd>{{$.M .Amount}}</dd></div>{{end}}</dl></section>
+{{end}}
+<p class="small muted">{{.T "insights.explain"}}</p>
+{{end}}

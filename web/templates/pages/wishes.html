@@ -1,0 +1,45 @@
+{{define "content"}}{{$base := .ChildBase}}
+<div class="pagehead"><a class="back" href="{{$base}}/goals" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "wishes.title"}}</h1></div>
+<p class="lead">{{.T "wishes.intro"}}</p>
+{{with .Err "convert"}}<p class="alert alert-error" role="alert">{{.}}</p>{{end}}
+{{if .Data.Wishes}}
+<ul class="wish-list" role="list">
+{{range .Data.Wishes}}
+  <li class="card wish">
+    <div class="wish-head">{{template "icon" .Icon}}<h2 class="h3">{{.Name}}</h2>{{with .Price}}<span class="wish-price">{{$.M .}}</span>{{end}}</div>
+    <p class="small muted">{{$.T (print "wishes.priority_" .Priority)}}</p>
+    {{if .Description}}<p>{{.Description}}</p>{{end}}
+    {{if .Link}}<p class="small"><a href="{{safeURL .Link}}" rel="noopener noreferrer nofollow" target="_blank">{{template "icon" "link"}} {{$.T "wishes.open_link"}}</a> <span class="muted">({{$.T "wishes.link_note"}})</span></p>{{end}}
+    <details><summary>{{template "icon" "target"}} {{$.T "wishes.convert"}}</summary>
+      <form method="post" action="{{$base}}/wishes/{{uuid .ID}}/convert" class="form">
+        {{template "csrf" $}}
+        <div class="field"><label for="f-t-{{uuid .ID}}">{{$.T "goals.target"}}</label>
+          <div class="money-input"><span class="currency" aria-hidden="true">CHF</span><input id="f-t-{{uuid .ID}}" name="target" inputmode="decimal" value="{{with .Price}}{{$.MI .}}{{end}}" required></div></div>
+        <button class="btn btn-primary">{{$.T "wishes.convert_button"}}</button>
+      </form>
+    </details>
+    <form method="post" action="{{$base}}/wishes/{{uuid .ID}}/archive" class="inline-form">{{template "csrf" $}}<button class="btn btn-small">{{template "icon" "trash"}} {{$.T "wishes.remove"}}</button></form>
+  </li>
+{{end}}
+</ul>
+{{else}}<div class="empty-state">{{template "icon" "star"}}<p>{{.T "wishes.empty"}}</p></div>{{end}}
+<section class="card">
+  <h2 class="h3">{{template "icon" "plus"}} {{.T "wishes.add"}}</h2>
+  <form method="post" class="form">
+    {{template "csrf" .}}{{template "formerror" .}}
+    {{template "text" (dict "P" . "Name" "name" "Label" "wishes.name" "Required" true "Max" 60)}}
+    <div class="field"><label for="f-price">{{.T "wishes.price"}} <span class="optional">({{.T "common.optional"}})</span></label>
+      <div class="money-input"><span class="currency" aria-hidden="true">CHF</span><input id="f-price" name="price" inputmode="decimal" value="{{.V "price"}}" {{if .Err "price"}}aria-invalid="true"{{end}}></div>
+      {{with .Err "price"}}<p class="field-error">{{.}}</p>{{end}}</div>
+    <fieldset class="field"><legend>{{.T "wishes.priority"}}</legend><div class="segmented">
+      {{range list "1" "2" "3"}}<label><input type="radio" name="priority" value="{{.}}" {{if eq ($.V "priority") .}}checked{{end}}><span>{{$.T (print "wishes.priority_" .)}}</span></label>{{end}}
+    </div></fieldset>
+    <fieldset class="field"><legend>{{.T "goals.icon"}}</legend>
+      <div class="icon-grid">{{range .Data.Icons}}<label class="icon-option"><input type="radio" name="icon" value="{{.}}" {{if eq ($.V "icon") .}}checked{{end}}>{{template "icon" .}}<span class="visually-hidden">{{$.T (print "icon." .)}}</span></label>{{end}}</div>
+    </fieldset>
+    {{template "text" (dict "P" . "Name" "link" "Label" "wishes.link" "Optional" true "Type" "url" "Max" 500)}}
+    {{template "textarea" (dict "P" . "Name" "description" "Label" "common.description")}}
+    <button class="btn btn-primary">{{.T "wishes.add_button"}}</button>
+  </form>
+</section>
+{{end}}

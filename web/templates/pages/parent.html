@@ -1,0 +1,44 @@
+{{define "content"}}
+<h1 class="greeting">{{.T "parent.greeting" "name" .P.DisplayName}}</h1>
+{{if .Data.Requests}}
+<section class="section" aria-labelledby="req-h">
+  <h2 id="req-h">{{template "icon" "inbox"}} {{.T "parent.open_requests"}}</h2>
+  <ul class="menu" role="list">
+  {{range .Data.Requests}}
+    <li><a class="menu-item" href="/requests/{{uuid .ID}}"><span>{{.ChildName}}: {{.Description}}<br><span class="muted small">{{$.T (print "requestkind." .Kind)}} · {{template "status" (dict "P" $ "S" .Status)}}</span></span><strong>{{$.M .Amount}}</strong>{{template "icon" "chevron"}}</a></li>
+  {{end}}
+  </ul>
+</section>
+{{end}}
+{{if .Data.Cards}}
+<section class="section" aria-labelledby="kids-h">
+  <h2 id="kids-h" class="visually-hidden">{{.T "nav.children"}}</h2>
+  <div class="child-cards">
+  {{range .Data.Cards}}{{$base := print "/c/" (uuid .Member.ID)}}
+    <article class="child-card">
+      <a class="child-card-head" href="{{$base}}">{{template "avatar" .Member.Avatar}}<h3>{{.Member.DisplayName}}</h3><span class="child-total">{{$.M .Balances.Total}}</span></a>
+      <dl class="mini-split">
+        <div><dt>{{$.T "account.pocket"}}</dt><dd>{{$.M .Balances.Pocket}}</dd></div>
+        <div><dt>{{$.T "account.cash"}}</dt><dd>{{$.M .Balances.Cash}}</dd></div>
+        <div><dt>{{$.T "account.savings"}}</dt><dd>{{$.M .Balances.Savings}}</dd></div>
+      </dl>
+      {{with .Next}}<p class="small">{{template "icon" "calendar"}} {{$.T "dashboard.next_allowance" "amount" ($.M .Amount) "date" ($.RelDay .Date)}}</p>{{end}}
+      {{if .Pending}}<p class="small"><a href="/requests?child={{uuid .Member.ID}}">{{template "icon" "inbox"}} {{$.N "parent.pending_requests" .Pending}}</a></p>{{end}}
+      {{if .Recent}}<ul class="txlist compact" role="list">{{range .Recent}}{{template "txrow" (dict "P" $ "T" .)}}{{end}}</ul>{{end}}
+      <div class="quick-actions">
+        <a class="chip" href="{{$base}}/credit">{{template "icon" "plus"}} {{$.T "action.credit"}}</a>
+        <a class="chip" href="{{$base}}/cash/payout">{{template "icon" "swap"}} {{$.T "action.payout"}}</a>
+        <a class="chip" href="{{$base}}/purchase">{{template "icon" "receipt"}} {{$.T "action.purchase"}}</a>
+      </div>
+    </article>
+  {{end}}
+  </div>
+</section>
+{{else}}
+<section class="card center">
+  <h2>{{.T "parent.no_children"}}</h2>
+  <p>{{.T "parent.no_children_hint"}}</p>
+  <a class="btn btn-primary" href="/settings#add-child">{{template "icon" "plus"}} {{.T "settings.add_child"}}</a>
+</section>
+{{end}}
+{{end}}

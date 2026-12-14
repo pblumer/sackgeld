@@ -1,0 +1,115 @@
+{{define "icon"}}<svg class="icon" aria-hidden="true" focusable="false"><use href="/static/icons/sprite.svg#{{.}}"></use></svg>{{end}}
+
+{{define "avatar"}}<span class="avatar avatar-{{.}}" aria-hidden="true"><svg class="icon" focusable="false"><use href="/static/icons/sprite.svg#{{.}}"></use></svg></span>{{end}}
+
+{{define "logo"}}<svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="9" class="logo-bg"/><path class="logo-fg" d="M9 13c0-3 3-5 7-5s7 2 7 5v1c0 4-3 8-7 8s-7-4-7-8z"/><path class="logo-tie" d="M12 9l4 3 4-3"/><circle class="logo-coin" cx="16" cy="17" r="2.6"/></svg>{{end}}
+
+{{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
+
+{{define "idem"}}<input type="hidden" name="idempotency_key" value="{{if .V "idempotency_key"}}{{.V "idempotency_key"}}{{else}}{{.Key}}{{end}}">{{end}}
+
+{{define "formerror"}}{{with .Err "form"}}<div class="alert alert-error" role="alert">{{template "icon" "warning"}}<span>{{.}}</span></div>{{end}}{{end}}
+
+{{/* field: dict "P" $ "Name" "amount" "Label" "key" "Type" "text" ... */}}
+{{define "fielderror"}}{{with .P.Err .Name}}<p class="field-error" id="{{$.Name}}-error">{{template "icon" "warning"}} {{.}}</p>{{end}}{{end}}
+
+{{define "money"}}
+<div class="field">
+  <label for="f-{{.Name}}">{{.P.T .Label}}</label>
+  <div class="money-input">
+    <span class="currency" aria-hidden="true">CHF</span>
+    <input id="f-{{.Name}}" name="{{.Name}}" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9’',. -]*" maxlength="14"
+      value="{{.P.V .Name}}" {{if .Required}}required{{end}} {{if .Autofocus}}autofocus{{end}} placeholder="0.00"
+      {{if .P.Err .Name}}aria-invalid="true" aria-describedby="{{.Name}}-error"{{else if .Hint}}aria-describedby="{{.Name}}-hint"{{end}}>
+  </div>
+  {{if .Hint}}<p class="hint" id="{{.Name}}-hint">{{.Hint}}</p>{{end}}
+  {{template "fielderror" .}}
+</div>
+{{end}}
+
+{{define "text"}}
+<div class="field">
+  <label for="f-{{.Name}}">{{.P.T .Label}}{{if .Optional}} <span class="optional">({{.P.T "common.optional"}})</span>{{end}}</label>
+  <input id="f-{{.Name}}" name="{{.Name}}" type="{{if .Type}}{{.Type}}{{else}}text{{end}}" value="{{.P.V .Name}}" maxlength="{{if .Max}}{{.Max}}{{else}}120{{end}}"
+    {{if .Required}}required{{end}} {{if .Autofocus}}autofocus{{end}} {{if .Auto}}autocomplete="{{.Auto}}"{{else}}autocomplete="off"{{end}}
+    {{if .P.Err .Name}}aria-invalid="true" aria-describedby="{{.Name}}-error"{{end}}>
+  {{template "fielderror" .}}
+</div>
+{{end}}
+
+{{define "textarea"}}
+<div class="field">
+  <label for="f-{{.Name}}">{{.P.T .Label}} <span class="optional">({{.P.T "common.optional"}})</span></label>
+  <textarea id="f-{{.Name}}" name="{{.Name}}" rows="2" maxlength="1000">{{.P.V .Name}}</textarea>
+</div>
+{{end}}
+
+{{define "date"}}
+<div class="field">
+  <label for="f-{{.Name}}">{{.P.T .Label}}{{if .Optional}} <span class="optional">({{.P.T "common.optional"}})</span>{{end}}</label>
+  <input id="f-{{.Name}}" name="{{.Name}}" type="date" value="{{.P.V .Name}}" {{if .Max}}max="{{.Max}}"{{end}} {{if .Required}}required{{end}}
+    {{if .P.Err .Name}}aria-invalid="true" aria-describedby="{{.Name}}-error"{{end}}>
+  {{template "fielderror" .}}
+</div>
+{{end}}
+
+{{define "pagehead"}}
+<div class="pagehead">
+  {{if .Back}}<a class="back" href="{{.Back}}" aria-label="{{.P.T "common.back"}}">{{template "icon" "back"}}</a>{{end}}
+  <h1>{{.Title}}</h1>
+</div>
+{{end}}
+
+{{define "txrow"}}{{$p := .P}}{{with .T}}
+<li>
+  <a class="tx" href="/tx/{{uuid .ID}}">
+    <span class="tx-icon tx-{{.Class}}">{{template "icon" ($p.TxIcon .)}}</span>
+    <span class="tx-main">
+      <span class="tx-desc">{{.Description}}</span>
+      <span class="tx-meta">{{$p.D .EffectiveDate}} · {{$p.T (print "txtype." .Type)}}{{if eq .Class "transfer"}} · {{$p.AccountName .SourceKind}} → {{$p.AccountName .DestKind}}{{end}}</span>
+    </span>
+    <span class="tx-amount {{if pos .WealthDelta}}amount-in{{else if isneg .WealthDelta}}amount-out{{else}}amount-transfer{{end}}">
+      {{if eq .Class "transfer"}}<span class="visually-hidden">{{$p.T "tx.transfer_hint"}}</span>{{$p.M .Amount}}{{else}}{{$p.MS .WealthDelta}}{{end}}
+    </span>
+  </a>
+</li>
+{{end}}{{end}}
+
+{{define "txlist"}}{{$p := .P}}
+{{if .Txs}}
+<ul class="txlist" role="list">
+  {{range .Txs}}{{template "txrow" (dict "P" $p "T" .)}}{{end}}
+</ul>
+{{else}}
+<p class="empty">{{$p.T "history.empty"}}</p>
+{{end}}
+{{end}}
+
+{{define "balancecard"}}{{$p := .P}}{{$b := .B}}
+<section class="balance-card" aria-labelledby="total-label">
+  <p class="balance-label" id="total-label">{{$p.T "balance.total"}}</p>
+  <p class="balance-total">{{$p.M $b.Total}}</p>
+  <dl class="balance-split">
+    <div><dt><a href="{{$p.ChildBase}}/accounts/pocket">{{template "icon" "card"}} {{$p.T "account.pocket_short"}}</a></dt><dd>{{$p.M $b.Pocket}}</dd></div>
+    <div><dt><a href="{{$p.ChildBase}}/accounts/cash">{{template "icon" "wallet"}} {{$p.T "account.cash"}}</a></dt><dd>{{$p.M $b.Cash}}</dd></div>
+    <div><dt><a href="{{$p.ChildBase}}/goals">{{template "icon" "piggy"}} {{$p.T "account.savings"}}</a></dt><dd>{{$p.M $b.Savings}}</dd></div>
+  </dl>
+  <p class="balance-free">{{$p.T "balance.free" "amount" ($p.M $b.Free)}}{{if $b.Reserved}} · {{$p.T "balance.reserved" "amount" ($p.M $b.Reserved)}}{{end}}</p>
+</section>
+{{end}}
+
+{{define "goalcard"}}{{$p := .P}}{{$v := .V}}{{with $v.G}}
+<li class="goal-card">
+  <a href="{{$p.ChildBase}}/goals/{{uuid .ID}}">
+    <span class="goal-icon">{{template "icon" .Icon}}</span>
+    <span class="goal-main">
+      <span class="goal-name">{{.Name}}</span>
+      <span class="goal-amounts">{{$p.T "goals.saved_of" "saved" ($p.M .Saved) "target" ($p.M .Target)}}</span>
+      <progress max="100" value="{{pct .Saved .Target}}" aria-label="{{$p.T "goals.progress" "percent" (pct .Saved .Target)}}">{{pct .Saved .Target}}%</progress>
+      <span class="goal-meta">{{if eq .State "reached"}}{{template "icon" "check"}} {{$p.T "goals.reached"}}{{else if eq .State "paused"}}{{template "icon" "pause"}} {{$p.T "goals.state.paused"}}{{else if $v.Estimate}}{{$p.T "goals.estimate" "date" ($p.MY (deref $v.Estimate))}}{{else}}{{$p.T "goals.remaining" "amount" ($p.M .Remaining)}}{{end}}</span>
+    </span>
+  </a>
+</li>
+{{end}}{{end}}
+
+{{define "status"}}<span class="status status-{{.S}}">{{.P.T (print "status." .S)}}</span>{{end}}

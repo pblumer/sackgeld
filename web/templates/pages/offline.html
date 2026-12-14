@@ -1,0 +1,8 @@
+{{define "content"}}
+<section class="card narrow center">
+  <h1>{{template "icon" "warning"}} {{.T "offline.title"}}</h1>
+  <p>{{.T "offline.text"}}</p>
+  <p class="muted">{{.T "offline.no_queue"}}</p>
+  <a class="btn btn-primary" href="/">{{.T "offline.retry"}}</a>
+</section>
+{{end}}

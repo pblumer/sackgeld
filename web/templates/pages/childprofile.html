@@ -1,0 +1,25 @@
+{{define "content"}}{{$base := .ChildBase}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "childprofile.title"}}</h1></div>
+<section class="card">
+  <form method="post" class="form">{{template "csrf" .}}
+    {{template "text" (dict "P" . "Name" "name" "Label" "settings.child_name" "Required" true "Max" 40)}}
+    <fieldset class="field"><legend>{{.T "profile.avatar"}}</legend><div class="icon-grid">
+      {{range .Data.Avatars}}<label class="icon-option"><input type="radio" name="avatar" value="{{.}}" {{if eq ($.V "avatar") .}}checked{{end}}>{{template "avatar" .}}<span class="visually-hidden">{{$.T (print "icon." .)}}</span></label>{{end}}
+    </div></fieldset>
+    <button class="btn">{{.T "common.save"}}</button></form>
+</section>
+<section class="card">
+  <h2 class="h3">{{template "icon" "phone"}} {{.T "childprofile.devices"}}</h2>
+  {{if .Data.Devices}}<ul class="menu" role="list">{{range .Data.Devices}}<li class="menu-item static"><span>{{.Name}}<br><span class="small muted">{{$.T (print "device.kind_" .Kind)}} · {{$.D .CreatedAt}}{{if .RevokedAt}} · {{$.T "device.revoked"}}{{end}}</span></span>
+    {{if not .RevokedAt}}<form method="post" action="/security/devices/{{uuid .ID}}/revoke">{{template "csrf" $}}<button class="btn btn-small btn-danger" data-confirm="{{$.T "device.revoke_confirm"}}">{{$.T "device.revoke"}}</button></form>{{end}}</li>{{end}}</ul>
+  {{else}}<p class="empty">{{.T "childprofile.no_devices"}}</p>{{end}}
+  <a class="btn btn-primary" href="{{$base}}/devices/connect">{{template "icon" "qr"}} {{.T "connect.title"}}</a>
+  <p class="small muted">{{.T "childprofile.lost_device"}}</p>
+</section>
+<section class="card">
+  <ul class="menu" role="list">
+    <li><a class="menu-item" href="{{$base}}/allowance">{{template "icon" "calendar"}}<span>{{.T "allowance.title"}}</span>{{template "icon" "chevron"}}</a></li>
+    <li><a class="menu-item" href="/export/transactions.csv?child={{uuid .Child.ID}}">{{template "icon" "download"}}<span>{{.T "export.csv_child"}}</span>{{template "icon" "chevron"}}</a></li>
+  </ul>
+</section>
+{{end}}

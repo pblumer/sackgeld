@@ -1,0 +1,15 @@
+{{define "content"}}
+<section class="card narrow">
+  <h1>{{.T "recover.title"}}</h1>
+  <p>{{.T "recover.intro"}}</p>
+  <form method="post" action="/recover">
+    <div class="field"><label for="f-code">{{.T "recover.code"}}</label>
+      <input id="f-code" name="code" required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX"
+        {{if .Err "code"}}aria-invalid="true" aria-describedby="code-error"{{end}}>
+      {{with .Err "code"}}<p class="field-error" id="code-error">{{.}}</p>{{end}}
+    </div>
+    <button class="btn btn-primary btn-block">{{.T "recover.button"}}</button>
+  </form>
+  <p class="hint">{{.T "recover.child_hint"}}</p>
+</section>
+{{end}}

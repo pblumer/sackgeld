@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="pagehead"><a class="back" href="{{.ChildBase}}/profile" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "connect.title"}}</h1></div>
+<section class="card">
+  <p class="lead">{{.T "connect.intro" "name" .Child.DisplayName}}</p>
+  <ol><li>{{.T "connect.step1"}}</li><li>{{.T "connect.step2"}}</li><li>{{.T "connect.step3"}}</li></ol>
+  <form method="post">{{template "csrf" .}}<button class="btn btn-primary btn-block">{{template "icon" "qr"}} {{.T "connect.create"}}</button></form>
+  <p class="small muted">{{.T "connect.later"}}</p>
+  <a class="btn btn-block" href="{{.ChildBase}}">{{.T "connect.skip"}}</a>
+</section>
+{{end}}

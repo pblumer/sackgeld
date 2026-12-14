@@ -1,0 +1,23 @@
+{{define "content"}}{{$base := .ChildBase}}
+<div class="pagehead"><a class="back" href="{{$base}}/allowance" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.TitleText}}</h1></div>
+<form method="post" class="form">
+  {{template "csrf" .}}{{template "formerror" .}}
+  {{template "text" (dict "P" . "Name" "name" "Label" "allowance.name" "Required" true "Max" 60)}}
+  {{template "money" (dict "P" . "Name" "amount" "Label" "common.amount" "Required" true)}}
+  <fieldset class="field"><legend>{{.T "allowance.recurrence"}}</legend><div class="segmented">
+    {{range list "weekly" "biweekly" "monthly"}}<label><input type="radio" name="recurrence" value="{{.}}" {{if eq ($.V "recurrence") .}}checked{{end}}><span>{{$.T (print "allowance.rec_" .)}}</span></label>{{end}}
+  </div></fieldset>
+  <div class="field" data-show-when="recurrence=weekly,biweekly"><label for="f-wd">{{.T "allowance.weekday"}}</label><select id="f-wd" name="weekday">
+    {{range .Data.Weekdays}}<option value="{{.}}" {{if eq ($.V "weekday") (str .)}}selected{{end}}>{{$.T (print "weekday." .)}}</option>{{end}}</select></div>
+  <div class="field" data-show-when="recurrence=monthly"><label for="f-dom">{{.T "allowance.day_of_month"}}</label>
+    <input id="f-dom" name="day_of_month" type="number" min="1" max="31" value="{{.V "day_of_month"}}"><p class="hint">{{.T "allowance.dom_hint"}}</p></div>
+  {{template "date" (dict "P" . "Name" "start" "Label" "allowance.start" "Required" true)}}
+  {{template "date" (dict "P" . "Name" "end" "Label" "allowance.end_date" "Optional" true)}}
+  {{if gt (len .Data.Parents) 1}}<div class="field"><label for="f-owner">{{.T "allowance.owner"}}</label><select id="f-owner" name="owner">
+    {{range .Data.Parents}}<option value="{{uuid .ID}}" {{if eq ($.V "owner") (uuid .ID)}}selected{{end}}>{{.DisplayName}}</option>{{end}}</select></div>
+  {{else}}<input type="hidden" name="owner" value="{{.V "owner"}}">{{end}}
+  <p class="hint">{{.T "allowance.time_hint"}}</p>
+  {{if .Data.Rule}}<p class="alert">{{template "icon" "info"}} {{.T "allowance.edit_note"}}</p>{{end}}
+  <button class="btn btn-primary btn-block">{{template "icon" "check"}} {{.T "common.save"}}</button>
+</form>
+{{end}}

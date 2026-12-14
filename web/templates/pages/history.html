@@ -1,0 +1,36 @@
+{{define "content"}}{{$base := .ChildBase}}
+<div class="pagehead">{{if .IsParent}}<a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a>{{end}}<h1>{{.T "history.title"}}{{if .IsParent}} · {{.Child.DisplayName}}{{end}}</h1></div>
+<details class="filters" {{if or (.V "q") (.V "class") (.V "category") (.V "from") (.V "type")}}open{{end}}>
+  <summary>{{template "icon" "filter"}} {{.T "history.filter"}}</summary>
+  <form method="get" class="filter-form">
+    <div class="field"><label for="f-q">{{.T "history.search"}}</label><input id="f-q" name="q" type="search" value="{{.V "q"}}" maxlength="80"></div>
+    <div class="field"><label for="f-class">{{.T "history.class"}}</label>
+      <select id="f-class" name="class"><option value="">{{.T "common.all"}}</option>
+        {{range list "income" "expense" "transfer" "adjustment"}}<option value="{{.}}" {{if eq ($.V "class") .}}selected{{end}}>{{$.T (print "class." .)}}</option>{{end}}
+      </select></div>
+    <div class="field"><label for="f-type">{{.T "history.type"}}</label>
+      <select id="f-type" name="type"><option value="">{{.T "common.all"}}</option>
+        {{range .Data.Types}}<option value="{{.}}" {{if eq ($.V "type") (str .)}}selected{{end}}>{{$.T (print "txtype." .)}}</option>{{end}}
+      </select></div>
+    <div class="field"><label for="f-cat">{{.T "common.category"}}</label>
+      <select id="f-cat" name="category"><option value="">{{.T "common.all"}}</option>
+        {{range .Data.CatList}}<option value="{{uuid .ID}}" {{if eq ($.V "category") (uuid .ID)}}selected{{end}}>{{$.Cat .}}</option>{{end}}
+      </select></div>
+    <div class="field"><label for="f-actor">{{.T "history.actor"}}</label>
+      <select id="f-actor" name="actor"><option value="">{{.T "common.all"}}</option>
+        {{range .Data.Members}}<option value="{{uuid .ID}}" {{if eq ($.V "actor") (uuid .ID)}}selected{{end}}>{{.DisplayName}}</option>{{end}}
+      </select></div>
+    <div class="row">
+      <div class="field"><label for="f-from">{{.T "common.from"}}</label><input id="f-from" name="from" type="date" value="{{.V "from"}}"></div>
+      <div class="field"><label for="f-to">{{.T "common.to"}}</label><input id="f-to" name="to" type="date" value="{{.V "to"}}"></div>
+    </div>
+    <div class="row"><button class="btn btn-primary">{{.T "history.apply"}}</button><a class="btn" href="{{.Path}}">{{.T "history.reset"}}</a></div>
+  </form>
+</details>
+<div id="txs">{{template "histpage" .}}</div>
+{{end}}
+{{define "fragment"}}{{template "histpage" .}}{{end}}
+{{define "histpage"}}{{$p := .}}
+{{if .Data.Txs}}<ul class="txlist" role="list">{{range .Data.Txs}}{{template "txrow" (dict "P" $p "T" .)}}{{end}}</ul>{{else}}<p class="empty">{{.T "history.empty"}}</p>{{end}}
+{{if .Data.More}}<a class="btn btn-block more" href="?{{.Data.Query}}&amp;offset={{.Data.NextOffset}}" hx-get="?{{.Data.Query}}&amp;offset={{.Data.NextOffset}}" hx-target="this" hx-swap="outerHTML">{{.T "history.more"}}</a>{{end}}
+{{end}}

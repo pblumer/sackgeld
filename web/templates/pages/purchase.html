@@ -1,0 +1,26 @@
+{{define "content"}}{{$base := .ChildBase}}{{$b := .Data.B}}
+<div class="pagehead"><a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a><h1>{{.T "purchase.title"}}</h1></div>
+<p class="lead">{{.T "purchase.explain"}}</p>
+<form method="post" class="form" enctype="multipart/form-data">
+  {{template "csrf" .}}{{template "idem" .}}
+  {{template "formerror" .}}
+  {{template "money" (dict "P" . "Name" "amount" "Label" "common.amount" "Required" true "Autofocus" true)}}
+  {{template "text" (dict "P" . "Name" "description" "Label" "purchase.what" "Required" true)}}
+  <div class="field"><label for="f-cat">{{.T "common.category"}}</label>
+    <select id="f-cat" name="category"><option value="">—</option>
+      {{range .Data.Cats}}<option value="{{uuid .ID}}" {{if eq ($.V "category") (uuid .ID)}}selected{{end}}>{{$.Cat .}}</option>{{end}}
+    </select></div>
+  <fieldset class="field">
+    <legend>{{.T "purchase.paid_from"}}</legend>
+    <label class="radio"><input type="radio" name="goal" value="" {{if not (.V "goal")}}checked{{end}}> {{.T "account.pocket"}} <span class="muted">({{.T "balance.available" "amount" (.M $b.FreePocket)}})</span></label>
+    {{range .Data.Goals}}<label class="radio"><input type="radio" name="goal" value="{{uuid .ID}}" {{if eq ($.V "goal") (uuid .ID)}}checked{{end}}> {{template "icon" "piggy"}} {{.Name}} <span class="muted">({{$.M .Saved}})</span></label>{{end}}
+  </fieldset>
+  <details class="more-fields"><summary>{{.T "common.more_options"}}</summary>
+    {{template "date" (dict "P" . "Name" "date" "Label" "common.date" "Max" (.Today.Format "2006-01-02"))}}
+    {{template "textarea" (dict "P" . "Name" "notes" "Label" "common.notes")}}
+  </details>
+  <div class="field"><label for="f-receipt">{{template "icon" "camera"}} {{.T "tx.receipt"}} <span class="optional">({{.T "common.optional"}})</span></label>
+    <input id="f-receipt" name="receipt" type="file" accept="image/jpeg,image/png" capture="environment"></div>
+  <button class="btn btn-primary btn-block" data-once>{{template "icon" "check"}} {{.T "purchase.save"}}</button>
+</form>
+{{end}}

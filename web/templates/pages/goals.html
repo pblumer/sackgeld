@@ -1,0 +1,19 @@
+{{define "content"}}{{$base := .ChildBase}}{{$b := .Data.B}}
+<div class="pagehead">{{if .IsParent}}<a class="back" href="{{$base}}" aria-label="{{.T "common.back"}}">{{template "icon" "back"}}</a>{{end}}<h1>{{.T "goals.title"}}</h1></div>
+<section class="balance-card small-card">
+  <p class="balance-label">{{.T "account.savings"}}</p>
+  <p class="balance-total">{{.M $b.Savings}}</p>
+  <p class="balance-free">{{.T "goals.savings_explain"}}</p>
+</section>
+<div class="quick-actions">
+  <a class="chip" href="{{$base}}/goals/new">{{template "icon" "plus"}} {{.T "goals.new"}}</a>
+  <a class="chip" href="{{$base}}/calculator">{{template "icon" "calculator"}} {{.T "calculator.title"}}</a>
+  <a class="chip" href="{{$base}}/wishes">{{template "icon" "star"}} {{.T "wishes.title"}}{{if .Data.WishCount}} ({{.Data.WishCount}}){{end}}</a>
+</div>
+{{if .Data.Goals}}
+<ul class="goal-list" role="list">{{range .Data.Goals}}{{template "goalcard" (dict "P" $ "V" .)}}{{end}}</ul>
+{{else}}
+<div class="empty-state">{{template "icon" "piggy"}}<p>{{if .Data.ShowClosed}}{{.T "goals.no_closed"}}{{else}}{{.T "goals.empty"}}{{end}}</p></div>
+{{end}}
+<p>{{if .Data.ShowClosed}}<a href="{{$base}}/goals">{{.T "goals.show_active"}}</a>{{else}}<a href="{{$base}}/goals?closed=1">{{.T "goals.show_closed"}}</a>{{end}}</p>
+{{end}}

@@ -1,0 +1,47 @@
+{{define "content"}}
+<section class="card narrow">
+{{if .Data.Invalid}}
+  <h1>{{.T "join.invalid_title"}}</h1>
+  <p>{{.T "join.invalid"}}</p>
+  <a class="btn" href="/welcome">{{.T "common.back"}}</a>
+{{else}}{{$inv := .Data.Inv}}
+  {{if eq $inv.Kind "parent"}}
+  <h1>{{.T "join.parent_title"}}</h1>
+  <p>{{.T "join.parent_intro"}}</p>
+  <form data-webauthn-register data-purpose="parent" data-invitation="{{.Data.Token}}" novalidate>
+    <div class="field"><label for="f-name">{{.T "setup.your_name"}}</label>
+      <input id="f-name" name="display_name" maxlength="40" required autocomplete="nickname"></div>
+    <div class="field"><label for="f-device">{{.T "join.device_name"}}</label>
+      <input id="f-device" name="device_name" maxlength="40" autocomplete="off" placeholder="{{.T "join.device_placeholder"}}"></div>
+    <input type="hidden" name="locale" value="{{.Locale}}">
+    <div class="alert alert-error" role="alert" data-webauthn-error hidden></div>
+    <button class="btn btn-primary btn-block">{{template "icon" "key"}} {{.T "join.create_passkey"}}</button>
+  </form>
+  {{else}}
+  <h1>{{.T "join.device_title" "name" $inv.UserName}}</h1>
+  <p>{{.T "join.device_intro"}}</p>
+  <form data-webauthn-register data-purpose="device" data-invitation="{{.Data.Token}}" novalidate>
+    <div class="field"><label for="f-device">{{.T "join.device_name"}}</label>
+      <input id="f-device" name="device_name" maxlength="40" autocomplete="off" placeholder="{{.T "join.device_placeholder"}}"></div>
+    <div class="alert alert-error" role="alert" data-webauthn-error hidden></div>
+    <button class="btn btn-primary btn-block">{{template "icon" "key"}} {{.T "join.create_passkey"}}</button>
+  </form>
+  {{if eq $inv.UserRole "child"}}
+  <details class="fallback">
+    <summary>{{.T "join.no_passkey"}}</summary>
+    <p class="small">{{.T "join.device_key_hint"}}</p>
+    <form method="post" action="/join/device">
+      <input type="hidden" name="token" value="{{.Data.Token}}">
+      <div class="field"><label for="f-device2">{{.T "join.device_name"}}</label>
+        <input id="f-device2" name="device_name" maxlength="40" autocomplete="off"></div>
+      <button class="btn btn-block">{{template "icon" "phone"}} {{.T "join.device_key_button"}}</button>
+    </form>
+  </details>
+  {{end}}
+  {{end}}
+  <p class="muted small">{{.T "join.expires" "time" (.DT $inv.ExpiresAt)}}</p>
+  <noscript><p class="alert">{{.T "common.js_required"}}</p></noscript>
+{{end}}
+</section>
+{{template "codesdialog" .}}
+{{end}}
