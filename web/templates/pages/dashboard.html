@@ -33,6 +33,8 @@
   <ul role="list">{{range .Data.Insights}}<li>{{template "icon" .Icon}} <span>{{.Text}}</span></li>{{end}}</ul>
   <a href="{{$base}}/insights">{{.T "dashboard.more_insights"}} {{template "icon" "chevron"}}</a>
 </section>
+{{else}}
+<p class="section"><a href="{{$base}}/insights">{{template "icon" "chart"}} {{.T "dashboard.more_insights"}} {{template "icon" "chevron"}}</a></p>
 {{end}}
 
 <section class="section" aria-labelledby="goals-h">

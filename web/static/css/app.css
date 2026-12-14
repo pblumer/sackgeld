@@ -6,6 +6,7 @@
   --text: #13201f;
   --muted: #4d5f5d;
   --border: #d5dfdd;
+  --input-border: #7a8c89; /* ≥ 3:1 against surface (WCAG 1.4.11) */
   --primary: #0f766e;
   --primary-strong: #0b5f58;
   --on-primary: #ffffff;
@@ -30,7 +31,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0b1416; --surface: #121f22; --surface-2: #182a2e; --text: #e6efed; --muted: #a3b5b2;
-    --border: #2a3d40; --primary: #2dd4bf; --primary-strong: #5eead4; --on-primary: #042f2c;
+    --border: #2a3d40; --input-border: #6a8588; --primary: #2dd4bf; --primary-strong: #5eead4; --on-primary: #042f2c;
     --in: #4ade80; --out: #fca5a5; --transfer: #cbd5e1; --danger: #fca5a5; --danger-bg: #3b1717;
     --success-bg: #12301f; --info-bg: #13283a; --focus: #93c5fd; --hero-a: #134e4a; --hero-b: #164e63;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4); color-scheme: dark;
@@ -38,7 +39,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #0b1416; --surface: #121f22; --surface-2: #182a2e; --text: #e6efed; --muted: #a3b5b2;
-  --border: #2a3d40; --primary: #2dd4bf; --primary-strong: #5eead4; --on-primary: #042f2c;
+  --border: #2a3d40; --input-border: #6a8588; --primary: #2dd4bf; --primary-strong: #5eead4; --on-primary: #042f2c;
   --in: #4ade80; --out: #fca5a5; --transfer: #cbd5e1; --danger: #fca5a5; --danger-bg: #3b1717;
   --success-bg: #12301f; --info-bg: #13283a; --focus: #93c5fd; --hero-a: #134e4a; --hero-b: #164e63;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4); color-scheme: dark;
@@ -243,7 +244,7 @@ legend { padding: 0; }
 .optional { font-weight: 400; color: var(--muted); font-size: .875rem; }
 input, select, textarea {
   font: inherit; color: var(--text); background: var(--surface); width: 100%; min-height: 48px; padding: .65rem .8rem;
-  border: 1.5px solid var(--border); border-radius: var(--radius-s); appearance: none;
+  border: 1.5px solid var(--input-border); border-radius: var(--radius-s); appearance: none;
 }
 textarea { min-height: 72px; resize: vertical; }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 2rem; }
