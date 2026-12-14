@@ -10,7 +10,7 @@ chmod 700 "$TARGET" "$DIR"
 echo "Dumping database..."
 docker compose exec -T db pg_dump -U sackgeld -d sackgeld --format=custom --no-owner > "$DIR/db.dump"
 echo "Archiving attachments..."
-docker run --rm -v sackgeld_app-data:/data:ro -v "$(cd "$DIR" && pwd):/backup" alpine:3 tar -C /data -cf /backup/data.tar .
+docker run --rm --network none --user "$(id -u):$(id -g)" -v sackgeld_app-data:/data:ro -v "$(cd "$DIR" && pwd):/backup" alpine:3 tar -C /data -cf /backup/data.tar .
 ( cd "$DIR" && sha256sum db.dump data.tar > SHA256SUMS )
 echo "Backup written to $DIR"
 echo "Verify regularly with: deploy/restore.sh --verify $DIR"

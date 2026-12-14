@@ -15,7 +15,7 @@ docker compose stop app
 docker compose exec -T db psql -U sackgeld -d postgres -v ON_ERROR_STOP=1 \
   -c "DROP DATABASE IF EXISTS sackgeld WITH (FORCE)" -c "CREATE DATABASE sackgeld OWNER sackgeld"
 docker compose exec -T db pg_restore -U sackgeld -d sackgeld --no-owner --exit-on-error < "$DIR/db.dump"
-docker run --rm -v sackgeld_app-data:/data -v "$(cd "$DIR" && pwd):/backup:ro" alpine:3 \
+docker run --rm --network none -v sackgeld_app-data:/data -v "$(cd "$DIR" && pwd):/backup:ro" alpine:3 \
   sh -c 'find /data -mindepth 1 -delete && tar -C /data -xf /backup/data.tar && chown -R 65532:65532 /data'
 docker compose start app
 docker compose exec -T app /usr/local/bin/sackgeld-admin verify-ledger
