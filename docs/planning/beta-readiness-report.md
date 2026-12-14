@@ -85,7 +85,7 @@ Evidence per phase: [development program](development-program.md).
 |---|---|
 | `gofmt`, `go vet`, `staticcheck` 2026.2.2 | clean |
 | `govulncheck` | 0 vulnerabilities in called code. One advisory exists in a required module (`golang.org/x/crypto/openpgp`, GO-2026-5932), but that package is not imported. |
-| Go unit + integration tests (race detector, real PostgreSQL 18) | **66 passed, 0 failed, 0 skipped** |
+| Go unit + integration tests (race detector, real PostgreSQL 18) | **67 passed, 0 failed, 0 skipped** |
 | Playwright (Chromium; Pixel 7 + Desktop Chrome projects) | **13 passed**, 1 skipped by design (the single-use setup journey runs on one project only) |
 | Backup/restore round trip (`scripts/backup-roundtrip.sh`) | passed (identical per-account balance hash, `verify-ledger` OK) |
 | Docker image build + run | passed (53.9 MB, uid 65532, healthcheck exit 0) |
@@ -102,6 +102,12 @@ Defects the new tests found and fixed during this phase:
 - **Session cleanup SQL type error.** It is now covered by `TestBackgroundJobsRun`.
 - **IP-address base URLs.** These broke passkeys and are now rejected by config validation.
 - **Mobile layout overflow** of the balance split at 390 px.
+- **Backup could not read attachments.** The archive step ran as the host user, but attachments are private
+  to the app user (found in the drill; the archive is now created as root in a network-less helper and handed
+  to the invoking user). Backup and restore scripts no longer hard-code the volume name, and restore waits for
+  the app before `verify-ledger`.
+- **Input border contrast** was about 1.4:1. It is now ≥ 3:1 in light and dark mode (WCAG 1.4.11).
+- **Parents had no permanent link** to the insights page.
 
 ## Financial integrity verification
 
@@ -167,6 +173,8 @@ Verified locally on 2026-12-14 with Docker 29.10:
   2. Run `restore.sh --verify`.
   3. Drop the database to simulate loss, then run `restore.sh`.
   4. Result: per-account balance hash identical, `verify-ledger` OK, app ready.
+- **Attachment restore:** a test receipt file was written as the app user, backed up and deleted. After the
+  restore it came back with the same content and owner (uid 65532).
 - **Limitation:** the verification host cannot create Docker bridge networks. The drill used a host-network
   override that changed only networking. The default network layout and the Caddy/HTTPS profile are
   **not verified** (release condition 1).
@@ -182,7 +190,6 @@ Verified locally on 2026-12-14 with Docker 29.10:
 - The audit log page shows raw action codes, not translated sentences.
 - No admin UI for multiple families on one instance; families are independent tenants created via setup
   links.
-- Attachment restore was exercised only with an empty archive in the drill.
 - The JSON API deviates from ADR-0017 in some places:
   - `/requests` and `/notifications` return fixed-size lists without `has_more` pagination.
   - Non-financial creations (goals, wishes, rules, requests) take no idempotency key; all money movements do.
@@ -202,7 +209,7 @@ These have **not** been executed:
 4. Scanning the child's device QR with a phone camera, and the camera upload of receipt photos.
 5. Screen reader pass (VoiceOver iOS, TalkBack Android) and keyboard-only pass on desktop; zoom to 200 %.
 6. Offline behaviour on a real phone in airplane mode.
-7. Restoring a backup that contains receipt images.
+7. Restoring a backup that contains real receipt photos taken on a phone.
 8. Deployment on a public host with Caddy and Let's Encrypt.
 
 ## Known risks

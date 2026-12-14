@@ -16,7 +16,7 @@ make e2e                                     # Playwright (Chromium, mobile + de
 scripts/backup-roundtrip.sh                  # dump → restore → verify-ledger → compare balances
 ```
 
-Results of that run: **66 Go tests passed, 0 failed, 0 skipped** (race detector on, real PostgreSQL);
+Results of that run: **67 Go tests passed, 0 failed, 0 skipped** (race detector on, real PostgreSQL);
 **13 Playwright tests passed**, 1 intentionally skipped (the single-use setup journey runs on desktop only);
 `staticcheck` clean; `govulncheck`: 0 vulnerabilities reachable from Sackgeld code;
 `sackgeld-admin verify-ledger`: `ledger OK (14 checks passed)` on the demo database, the e2e database
@@ -169,13 +169,13 @@ Tests on **physical devices have not been executed** (see [beta readiness report
     2. Run `restore.sh --verify`.
     3. Drop the database (simulated loss), then run `restore.sh`.
     4. Per-account balance hash identical to before, `verify-ledger` OK, app ready.
+  - A test attachment was restored with its content and owner intact.
+  - The drill found and fixed an attachment-permission bug in `backup.sh`.
   - CI repeats a dump/restore round trip on every run.
 - **Limitations:**
   - On the verification host bridge networking is unavailable, so the drill used a host-network override
     (only networking differed). The default Compose networks and the Caddy/HTTPS profile have not been
     verified on a real server.
-  - Attachments in the drill archive were empty (the demo has no receipts); attachment restore is covered by
-    the tar/checksum path only.
 
 ## SG10 – Beta Release · Open (release conditions pending)
 
