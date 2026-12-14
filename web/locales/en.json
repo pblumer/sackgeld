@@ -260,6 +260,7 @@
  "error.invalid_funding": "This savings goal cannot pay for the purchase.",
  "error.invalid_json": "Invalid request.",
  "error.invalid_link": "Please enter a valid link (https://…).",
+ "error.invalid_type": "This kind of entry is not possible here.",
  "error.invitation_invalid": "The invitation is invalid or expired.",
  "error.last_parent": "The last active parent cannot be removed.",
  "error.name_invalid": "Please enter a name (at most 40 characters).",

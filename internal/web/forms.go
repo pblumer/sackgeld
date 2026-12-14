@@ -30,6 +30,7 @@ var errKeys = []struct {
 	key string
 }{
 	{ledger.ErrInsufficientFunds, "error.insufficient_funds"},
+	{ledger.ErrInvalidType, "error.invalid_type"},
 	{ledger.ErrFundsReserved, "error.funds_reserved"},
 	{ledger.ErrInvalidAccounts, "error.invalid_accounts"},
 	{ledger.ErrIdempotencyConflict, "error.duplicate_submission"},

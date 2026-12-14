@@ -159,6 +159,7 @@ T = {
 "demo.intro": ("Demo-Modus: Wähle eine Person der Beispielfamilie. Alle Daten sind erfunden.", "Demo mode: choose a member of the sample family. All data is fictional."),
 "demo.empty": ("Keine Demo-Familie vorhanden. Erstelle sie mit «sackgeld-admin demo-seed».", "No demo family. Create it with “sackgeld-admin demo-seed”."),
 # errors (domain)
+"error.invalid_type": ("Diese Buchungsart ist hier nicht möglich.", "This kind of entry is not possible here."),
 "error.insufficient_funds": ("Dafür reicht das Guthaben nicht.", "There is not enough money for this."),
 "error.funds_reserved": ("Ein Teil des Geldes ist für eine genehmigte Anfrage reserviert.", "Part of the money is reserved for an approved request."),
 "error.invalid_accounts": ("Diese Buchung ist zwischen diesen Konten nicht möglich.", "This entry is not possible between these accounts."),

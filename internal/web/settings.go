@@ -481,7 +481,7 @@ func (s *Server) handleExportCSV(w http.ResponseWriter, r *http.Request, p authz
 		s.notFound(w, r)
 		return
 	}
-	if !p.Can(authz.ExportData, child) && p.IsChild() {
+	if !p.Can(authz.ExportData, child) {
 		s.forbidden(w, r)
 		return
 	}

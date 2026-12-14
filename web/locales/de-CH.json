@@ -260,6 +260,7 @@
  "error.invalid_funding": "Dieses Sparziel kann den Kauf nicht bezahlen.",
  "error.invalid_json": "Ungültige Anfrage.",
  "error.invalid_link": "Bitte gib einen gültigen Link ein (https://…).",
+ "error.invalid_type": "Diese Buchungsart ist hier nicht möglich.",
  "error.invitation_invalid": "Die Einladung ist ungültig oder abgelaufen.",
  "error.last_parent": "Der letzte aktive Elternteil kann nicht entfernt werden.",
  "error.name_invalid": "Bitte gib einen Namen ein (höchstens 40 Zeichen).",

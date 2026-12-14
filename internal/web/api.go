@@ -14,6 +14,7 @@ import (
 	"github.com/pblumer/sackgeld/internal/ledger"
 	"github.com/pblumer/sackgeld/internal/money"
 	"github.com/pblumer/sackgeld/internal/platform/db"
+	"github.com/pblumer/sackgeld/internal/platform/httpx"
 	"github.com/pblumer/sackgeld/internal/platform/ids"
 	"github.com/pblumer/sackgeld/internal/requests"
 	"github.com/pblumer/sackgeld/internal/savings"
@@ -202,8 +203,13 @@ func (s *Server) apiMe(w http.ResponseWriter, r *http.Request, p authz.Principal
 	for _, c := range p.Children {
 		children = append(children, ids.String(c))
 	}
+	// csrf_token lets API clients send X-CSRF-Token on state-changing requests.
+	csrf := ""
+	if sess := session(r); sess != nil {
+		csrf = httpx.CSRFToken(sess.CSRFSecret)
+	}
 	writeJSON(w, 200, map[string]any{"id": ids.String(p.UserID), "family_id": ids.String(p.FamilyID), "role": p.Role,
-		"display_name": p.DisplayName, "locale": p.Locale, "theme": p.Theme, "children": children})
+		"display_name": p.DisplayName, "locale": p.Locale, "theme": p.Theme, "children": children, "csrf_token": csrf})
 }
 
 func (s *Server) apiChildren(w http.ResponseWriter, r *http.Request, p authz.Principal) {
@@ -678,7 +684,7 @@ func (s *Server) apiGoalAction(w http.ResponseWriter, r *http.Request, p authz.P
 		AllowanceRuleID string `json:"allowance_rule_id"`
 		IdempotencyKey  string `json:"idempotency_key"`
 	}
-	if !decode(w, r, &in) {
+	if r.ContentLength != 0 && !decode(w, r, &in) { // pause/resume need no body
 		s.apiError(w, r, 400, "invalid_json")
 		return
 	}
@@ -936,7 +942,15 @@ func (s *Server) apiNotificationsRead(w http.ResponseWriter, r *http.Request, p 
 		s.apiError(w, r, 400, "invalid_json")
 		return
 	}
-	id, _ := ids.Parse(in.ID)
+	// Without an id all notifications are marked read; an invalid id is an error.
+	var id ids.UUID
+	if in.ID != "" {
+		var ok bool
+		if id, ok = ids.Parse(in.ID); !ok {
+			s.apiError(w, r, 400, "invalid_id")
+			return
+		}
+	}
 	if s.apiResult(w, r, s.Notifications.MarkRead(r.Context(), p, id)) {
 		return
 	}
