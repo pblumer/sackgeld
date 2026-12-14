@@ -67,15 +67,3 @@ func Record(ctx context.Context, q db.Querier, e Event) error {
 		e.FamilyID, e.ActorID, e.ActorRole, e.Action, e.TargetType, e.TargetID, string(e.Outcome), e.CorrelationID, details)
 	return err
 }
-
-// Entry is a stored audit event for display.
-type Entry struct {
-	ID         int64
-	ActorID    ids.UUID
-	ActorName  string
-	Action     string
-	TargetType string
-	TargetID   string
-	Outcome    string
-	CreatedAt  any
-}

@@ -184,8 +184,8 @@ func (s *Service) ProcessOutbox(ctx context.Context, limit int) (int, error) {
 		jobs = nil
 		n = 0
 		rows, err := tx.Query(ctx, `SELECT id, family_id, payload, attempts FROM outbox_events
-			WHERE processed_at IS NULL AND failed_at IS NULL AND available_at <= $1
-			ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED`, s.Clock.Now(), limit)
+			WHERE processed_at IS NULL AND failed_at IS NULL AND available_at <= now()
+			ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED`, limit)
 		if err != nil {
 			return err
 		}
@@ -213,8 +213,10 @@ func (s *Service) ProcessOutbox(ctx context.Context, limit int) (int, error) {
 				if attempts >= 8 {
 					_, err = tx.Exec(ctx, `UPDATE outbox_events SET attempts = $2, last_error = $3, failed_at = now() WHERE id = $1`, it.id, attempts, msg)
 				} else {
-					_, err = tx.Exec(ctx, `UPDATE outbox_events SET attempts = $2, last_error = $3, available_at = $4 WHERE id = $1`,
-						it.id, attempts, msg, s.Clock.Now().Add(time.Duration(1<<attempts)*time.Second*15))
+					// Outbox timing uses database time throughout (available_at defaults to now()).
+					_, err = tx.Exec(ctx, `UPDATE outbox_events SET attempts = $2, last_error = $3,
+						available_at = now() + make_interval(secs => $4) WHERE id = $1`,
+						it.id, attempts, msg, float64(int(1)<<attempts*15))
 				}
 				if err != nil {
 					return err
@@ -261,13 +263,16 @@ func (s *Service) materialise(ctx context.Context, tx pgx.Tx, eventID, family id
 	if err != nil {
 		return nil, err
 	}
-	exclude, _ := ids.Parse(e.ExcludeUser)
+	if e.Kind == "" {
+		return nil, errors.New("event without kind")
+	}
+	exclude, _ := ids.Parse(e.ExcludeUser) // zero UUID when absent: matches no user
 	// Recipients are resolved inside the family only: assigned active parents and/or the active child.
-	rows, err := tx.Query(ctx, `SELECT u.id FROM users u WHERE u.family_id = $1 AND u.status = 'active' AND ($5::uuid IS NULL OR u.id <> $5) AND (
+	rows, err := tx.Query(ctx, `SELECT u.id FROM users u WHERE u.family_id = $1 AND u.status = 'active' AND u.id <> $4 AND (
 			($2 IN ('child','both') AND u.id = $3)
 			OR ($2 IN ('parents','both') AND u.role = 'parent' AND EXISTS (
-				SELECT 1 FROM child_access a WHERE a.child_id = $3 AND a.parent_id = u.id AND a.revoked_at IS NULL)))
-		AND $4 <> ''`, family, e.Audience, child, e.Kind, exclude)
+				SELECT 1 FROM child_access a WHERE a.child_id = $3 AND a.parent_id = u.id AND a.revoked_at IS NULL)))`,
+		family, e.Audience, child, exclude)
 	if err != nil {
 		return nil, err
 	}
