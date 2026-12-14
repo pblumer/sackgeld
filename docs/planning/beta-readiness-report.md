@@ -17,7 +17,7 @@ If condition 1 cannot be met, the recommendation becomes **NO GO**.
    - This was not possible on the verification machine because Docker bridge networking is unavailable.
 2. **Physical-device smoke test.** Run the [outstanding manual tests](#outstanding-manual-tests) for passkeys,
    PWA installation and Web Push on at least one current iPhone (Safari) and one Android phone (Chrome).
-3. **Green CI on the pull request.** CI on GitHub (lint, staticcheck, govulncheck, tests on PostgreSQL 16
+3. **Green CI on the pull request** — *met (PR #1, commit `8f03f02`).* CI on GitHub (lint, staticcheck, govulncheck, tests on PostgreSQL 16
    and 17, backup round trip, Playwright, image build) must pass.
 4. **Maintainer review and merge** of the pull request, then the tag `v0.1.0-beta.1`. Both need the
    maintainer's authorization.
@@ -248,7 +248,7 @@ These have **not** been executed:
 - [x] Lint, static analysis and vulnerability scan clean
 - [x] Image build, Compose start and backup/restore drill verified locally
 - [x] Documentation: architecture, ADRs, operations, user guides (de/en), OpenAPI
-- [ ] CI green on GitHub (condition 3)
+- [x] CI green on GitHub (condition 3) — PR #1, commit `8f03f02`: lint, tests on PostgreSQL 16 and 17, backup round trip, Playwright and image build all passed
 - [ ] HTTPS deployment on a real host (condition 1)
 - [ ] Physical-device smoke tests (condition 2)
 - [ ] Maintainer review, merge and tag `v0.1.0-beta.1` (condition 4)
