@@ -18,7 +18,7 @@
   <label for="f-{{.Name}}">{{.P.T .Label}}</label>
   <div class="money-input">
     <span class="currency" aria-hidden="true">CHF</span>
-    <input id="f-{{.Name}}" name="{{.Name}}" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9’',. -]*" maxlength="14"
+    <input id="f-{{.Name}}" name="{{.Name}}" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9’',. \-]*" maxlength="14"
       value="{{.P.V .Name}}" {{if .Required}}required{{end}} {{if .Autofocus}}autofocus{{end}} placeholder="0.00"
       {{if .P.Err .Name}}aria-invalid="true" aria-describedby="{{.Name}}-error"{{else if .Hint}}aria-describedby="{{.Name}}-hint"{{end}}>
   </div>
