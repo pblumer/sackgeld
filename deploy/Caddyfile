@@ -1,0 +1,9 @@
+# Automatic HTTPS for Sackgeld. Set SACKGELD_DOMAIN in .env.
+{$SACKGELD_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8080
+	header -Server
+	request_body {
+		max_size 8MB
+	}
+}
