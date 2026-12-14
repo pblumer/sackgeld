@@ -570,3 +570,35 @@ func TestWebEndToEndMoneyFlow(t *testing.T) {
 	}
 	w.Verify()
 }
+
+func TestWebAPIContract(t *testing.T) {
+	w := newWebEnv(t)
+	ctx := context.Background()
+	fam := w.Family("P")
+	child := w.Child(&fam, "Ari")
+	pc := w.loginParent(fam.Parent)
+	// API clients obtain the CSRF token from /me and can use it.
+	resp, me := pc.api("GET", "/api/v1/me", nil, nil)
+	wantStatus(t, resp, 200)
+	tok, _ := me["csrf_token"].(string)
+	if tok == "" {
+		t.Fatal("me has no csrf_token")
+	}
+	pc.csrf = tok
+	cid := ids.String(child.UserID)
+	resp, j := pc.api("POST", "/api/v1/children/"+cid+"/credits", map[string]any{"amount": 100, "type": "purchase", "description": "x"}, map[string]string{"Idempotency-Key": "t1"})
+	wantStatus(t, resp, http.StatusUnprocessableEntity)
+	if j["error"].(map[string]any)["code"] == "internal" {
+		t.Fatal("invalid type mapped to internal error")
+	}
+	goal, err := w.svc.Savings.Create(ctx, fam.Parent, child.UserID, savings.GoalInput{Name: "Ball", Target: testkit.CHF(20), Icon: "ball"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, _ = pc.api("POST", "/api/v1/goals/"+ids.String(goal)+"/pause", nil, nil)
+	wantStatus(t, resp, 200)
+	resp, _ = pc.api("POST", "/api/v1/notifications/read", map[string]any{"id": "not-a-uuid"}, nil)
+	wantStatus(t, resp, http.StatusBadRequest)
+	resp, _ = pc.api("POST", "/api/v1/notifications/read", nil, nil)
+	wantStatus(t, resp, 200)
+}
